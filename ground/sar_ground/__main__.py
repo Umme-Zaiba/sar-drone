@@ -27,7 +27,11 @@ def main() -> None:
         f"supabase={'on' if mirror else 'off'} -> http://{CONFIG.host}:{CONFIG.port}"
     )
     uvicorn.run(
-        create_app(CONFIG, store, worker), host=CONFIG.host, port=CONFIG.port, log_level="warning"
+        create_app(CONFIG, store, worker),
+        host=CONFIG.host,
+        port=CONFIG.port,
+        log_level="warning",
+        timeout_graceful_shutdown=2,
     )
 
 

@@ -5,21 +5,34 @@ GET  /history               flight history browser (every stored frame, per flig
 GET  /api/state             everything the dashboard needs, polled once per second
 GET  /api/flights           list of flights in the local database
 GET  /api/history           frames of one flight (history + hits)
+GET  /api/events?after=N    structured log lines newer than sequence number N
+GET  /api/analytics         totals, skip reasons, confidence histogram, 10-second timeline
+GET  /api/snapshots         every detection: image, box, confidence (the hit history)
 POST /api/incidents/{id}/status/{status}   confirm / dismiss / rescued
 GET  /api/sim/faults        proxy to the edge's fault switches (simulation only)
 POST /api/sim/faults        e.g. {"wifi_drop": true}
 GET  /media/...             stored images
+
+Read-only GET requests are also allowed from the documentation site's "Drone" tab
+(https://sar-drone.onrender.com), so it can show this ground station's live data. Chrome asks
+the user before a public site may talk to localhost; nothing can be changed from there.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 STATIC = Path(__file__).parent / "static"
+# The docs site's Drone tab reads (GET only) from this laptop. Add more origins, e.g. a local
+# copy of the docs, with SAR_DOCS_ORIGINS=http://localhost:8099,http://other:1234
+DOCS_ORIGINS = {"https://sar-drone.onrender.com"} | {
+    o.strip().rstrip("/") for o in os.environ.get("SAR_DOCS_ORIGINS", "").split(",") if o.strip()
+}
 
 
 def create_app(cfg, store, worker) -> FastAPI:
@@ -27,6 +40,33 @@ def create_app(cfg, store, worker) -> FastAPI:
 
     app = FastAPI(title="SAR Ground Station")
     app.mount("/media", StaticFiles(directory=store.root), name="media")
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.middleware("http")
+    async def docs_site_read_only(request: Request, call_next):
+        """CORS + Private Network Access for GETs from the docs site. Writes stay local-only."""
+        origin = request.headers.get("origin")
+        allowed = origin in DOCS_ORIGINS
+        if request.method == "OPTIONS" and allowed:
+            headers = {
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Methods": "GET",
+                "Access-Control-Max-Age": "600",
+                "Vary": "Origin",
+            }
+            if request.headers.get("access-control-request-private-network"):
+                headers["Access-Control-Allow-Private-Network"] = "true"
+            return Response(status_code=204, headers=headers)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and origin:
+            # Writes (confirm/dismiss, faults) only from this dashboard itself. A plain cross-site
+            # POST needs no preflight, so without this check any web page could change incidents.
+            if origin.split("://", 1)[-1] != request.headers.get("host", ""):
+                return JSONResponse({"detail": "cross-site write refused"}, status_code=403)
+        response = await call_next(request)
+        if allowed and request.method == "GET":
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+        return response
 
     @app.get("/")
     def index():
@@ -58,6 +98,20 @@ def create_app(cfg, store, worker) -> FastAPI:
                 "incidents": store.incidents(),
             }
         )
+
+    @app.get("/api/events")
+    def events(after: int = 0, limit: int = 500):
+        return {"seq": worker.log.seq, "events": worker.log.since(after, min(limit, 2000))}
+
+    @app.get("/api/analytics")
+    def analytics():
+        a = worker.analytics()
+        a["totals"]["disk_bytes"] = store.disk_bytes()
+        return a
+
+    @app.get("/api/snapshots")
+    def snapshots(flight_id: str | None = None, min_conf: float = 0.0, limit: int = 200):
+        return store.snapshots(flight_id, min_conf, min(limit, 1000))
 
     @app.get("/api/flights")
     def flights():

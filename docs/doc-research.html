@@ -29,7 +29,7 @@
 <div class="tbl"><table class="stack">
 <thead><tr><th>Question</th><th>Conclusion</th><th>Detail</th></tr></thead>
 <tbody>
-<tr><td>Mode A or Mode B?</td><td>An improved Mode B: the laptop detects locally on every frame; the Pi only captures, reads telemetry and serves HTTP. A cloud model is optional and checks only new incidents.</td><td><a href="guide-architecture.html">Architecture</a>, <a href="sim-mission.html">Mission sim</a></td></tr>
+<tr><td>Mode A or Mode B?</td><td>An improved Mode B: the laptop detects locally on every frame; the Pi only captures, reads telemetry and serves HTTP. A cloud model is optional and checks only new incidents.</td><td><a href="guide-architecture.html">Architecture</a>, <a href="app-sim.html">Simulation tab</a></td></tr>
 <tr><td>Is Grok free?</td><td>No. The xAI API has no free tier (prepaid credits). Not needed: Gemini Flash-Lite on pay-as-you-go is far cheaper per check, and the code caps spend at ₹2,000/month for any provider.</td><td><a href="guide-ai.html">Choosing the AI</a></td></tr>
 <tr><td>Does the Pi serial setup matter with a good cable?</td><td>Yes. On a Pi 3B the GPIO UART is used by Bluetooth and the Linux login console by default. Without <code>pi_setup.sh</code> no MAVLink arrives, however good the wiring.</td><td><a href="guide-connection.html">How the drone connects</a>, <a href="sim-hardware.html">Hardware sim</a></td></tr>
 <tr><td>Is the geolocation formula right?</td><td>Pitch sign is right; roll sign is wrong. Replaced with a rotation-matrix ray model, proven by unit tests.</td><td><a href="sim-geolocation.html">Geolocation sim</a></td></tr>

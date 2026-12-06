@@ -1,0 +1,132 @@
+/* SAR console: shared by the ground-station dashboard, the docs Simulation tab and the Drone tab.
+   Canonical copy: ground/sar_ground/static/console.css (docs/assets/console.css must match). */
+.sarc {
+  --bg: #0f1214;
+  --panel: #171b1f;
+  --panel2: #1d2227;
+  --line: #2a3036;
+  --text: #e6e8ea;
+  --muted: #9aa3ad;
+  --s1: #338ced; /* series 1 (blue) */
+  --s2: #e76624; /* series 2 (orange) */
+  --good: #0aac23;
+  --warn: #fbb315;
+  --serious: #f18a59;
+  --crit: #dc3c3d;
+  --accent: #ff7a1a;
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100%;
+}
+.sarc * { box-sizing: border-box; }
+.sarc a { color: #6cb3ff; }
+.sarc button, .sarc select, .sarc input { font: inherit; color: var(--text); }
+.sarc button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; min-height: 34px; }
+.sarc button:hover { border-color: #46505a; }
+.sarc button.on { background: var(--s1); border-color: var(--s1); color: #fff; }
+.sarc button.danger.on { background: var(--crit); border-color: var(--crit); }
+.sarc select, .sarc input[type=search], .sarc input[type=text], .sarc input[type=url] { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 34px; }
+.sarc :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+
+/* status bar */
+.sarc .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 500; }
+.sarc .bar h1 { font-size: 15px; margin: 0 8px 0 0; }
+.sarc .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; white-space: nowrap; background: var(--bg); }
+.sarc .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.sarc .dot.good { background: var(--good); } .sarc .dot.warn { background: var(--warn); } .sarc .dot.crit { background: var(--crit); }
+.sarc .pill.mode-sim { border-color: var(--s1); }
+.sarc .pill.mode-drone { border-color: var(--accent); }
+
+/* tabs */
+.sarc .tabs { display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.sarc .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--muted); }
+.sarc .tabs button.on { color: var(--text); border-bottom-color: var(--accent); background: none; }
+.sarc .tabs .count { margin-left: 6px; font-size: 11.5px; background: var(--panel2); border-radius: 99px; padding: 1px 7px; color: var(--muted); }
+.sarc .view { padding: 14px 16px 24px; display: none; }
+.sarc .view.on { display: block; }
+
+/* panels */
+.sarc .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; }
+@media (max-width: 960px) { .sarc .cols { grid-template-columns: 1fr; } }
+.sarc .stack { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.sarc .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+.sarc .card h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.sarc .card h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.sarc .camera { position: relative; aspect-ratio: 4/3; background: #000; border-radius: 6px; overflow: hidden; }
+.sarc .camera img, .sarc .camera canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sarc .camera .note { position: absolute; inset: auto 0 0 0; padding: 6px 10px; font-size: 12px; background: rgba(0,0,0,.55); }
+.sarc .map { height: 440px; border-radius: 6px; background: var(--panel2); }
+.sarc .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.sarc .tile { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.sarc .tile b { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.sarc .tile span { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sarc .tile.big span { font-size: 24px; }
+.sarc .tile small { display: block; color: var(--muted); font-size: 11.5px; }
+.sarc .faults { display: flex; flex-wrap: wrap; gap: 8px; }
+.sarc .muted { color: var(--muted); }
+
+/* incidents */
+.sarc .inc { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sarc .inc:first-child { border-top: none; }
+.sarc .inc .thumb { width: 112px; }
+.sarc .inc .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.sarc .inc .acts button { min-height: 28px; padding: 2px 10px; font-size: 12.5px; }
+
+/* badges */
+.sarc .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); white-space: nowrap; }
+.sarc .lv-debug { color: var(--muted); }
+.sarc .lv-info::before, .sarc .lv-warn::before, .sarc .lv-error::before, .sarc .lv-alert::before, .sarc .lv-debug::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sarc .lv-info { color: #8fc3ff; } .sarc .lv-warn { color: var(--warn); } .sarc .lv-error { color: #ff7b7b; } .sarc .lv-alert { color: #111; background: var(--accent); border-color: var(--accent); }
+.sarc .conf { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* log table */
+.sarc .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.sarc .toolbar .grow { flex: 1 1 200px; }
+.sarc .chips button { padding: 4px 10px; min-height: 30px; font-size: 12.5px; }
+.sarc .logwrap { max-height: 62vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.sarc table.log { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sarc table.log th { position: sticky; top: 0; background: var(--panel2); text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); z-index: 1; }
+.sarc table.log td { padding: 6px 10px; border-bottom: 1px solid #22282d; vertical-align: top; }
+.sarc table.log tr.alert td { background: rgba(255, 122, 26, .08); }
+.sarc table.log tr.error td { background: rgba(220, 60, 61, .08); }
+.sarc table.log td.t { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); white-space: nowrap; }
+.sarc table.log td.src { white-space: nowrap; color: var(--muted); }
+.sarc .kv { display: inline-block; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; margin: 1px 4px 1px 0; color: #c9d1d9; }
+.sarc .kv i { font-style: normal; color: var(--muted); }
+
+/* charts */
+.sarc .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-top: 14px; }
+.sarc .chart { position: relative; }
+.sarc .chart svg { width: 100%; height: 220px; display: block; overflow: visible; }
+.sarc .chart svg text { fill: var(--muted); font-size: 11px; }
+.sarc .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text); margin-bottom: 6px; flex-wrap: wrap; }
+.sarc .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sarc .tip { position: absolute; pointer-events: none; background: #0b0e10; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap; display: none; z-index: 5; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.sarc details.tbl summary { cursor: pointer; color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+.sarc details.tbl table { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+.sarc details.tbl td, .sarc details.tbl th { border-bottom: 1px solid var(--line); padding: 3px 10px 3px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.sarc .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+
+/* snapshots */
+.sarc .snaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.sarc .snap { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; text-align: left; padding: 0; display: block; width: 100%; }
+.sarc .snap:hover { border-color: #46505a; }
+.sarc .frame { position: relative; aspect-ratio: 4/3; background: #000; }
+.sarc .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sarc .box { position: absolute; border: 2px solid var(--accent); border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+.sarc .box span { position: absolute; left: -2px; bottom: 100%; background: var(--accent); color: #111; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 3px 3px 0 0; white-space: nowrap; }
+.sarc .snap .meta { padding: 8px 10px; font-size: 12.5px; display: grid; gap: 3px; }
+.sarc .snap .meta .row { display: flex; justify-content: space-between; gap: 8px; }
+.sarc .confbar { height: 4px; background: var(--panel2); border-radius: 2px; overflow: hidden; }
+.sarc .confbar i { display: block; height: 100%; background: var(--s1); border-radius: 2px; }
+.sarc dialog.snapdlg { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(860px, 94vw); }
+.sarc dialog.snapdlg::backdrop { background: rgba(0,0,0,.6); }
+.sarc dialog.snapdlg .hd { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.sarc dialog.snapdlg .bd { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; padding: 14px; }
+@media (max-width: 700px) { .sarc dialog.snapdlg .bd { grid-template-columns: 1fr; } }
+.sarc dialog.snapdlg dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.sarc dialog.snapdlg dt { color: var(--muted); }
+.sarc dialog.snapdlg dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sarc .leaflet-container { background: #1d2227; }

@@ -1,5 +1,7 @@
-/* Shared behaviour for every page: sidebar index, page contents, prev/next, term popups, copy buttons. */
-{
+/* Shared behaviour for every page: top tabs (Docs | Simulation | Drone), sidebar index,
+   page contents, prev/next, term popups, copy buttons.
+   App pages (<body data-app>) get only the top tabs: they are full-width consoles. */
+(() => {
   const NAV = [
     ['Start', [['index', 'Home']]],
     [
@@ -19,7 +21,6 @@
       'Simulators',
       [
         ['sim-hardware', 'Hardware setup simulator'],
-        ['sim-mission', 'Mission + software simulator'],
         ['sim-geolocation', 'Geolocation simulator'],
       ],
     ],
@@ -51,6 +52,22 @@
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
     );
+
+  /* ---- top tabs: the three parts of the site ---- */
+  const TABS = [
+    ['docs', 'Docs', 'index.html', 'Developer guide, documentation, command book'],
+    ['sim', 'Simulation', 'app-sim.html', 'The whole software running in your browser'],
+    ['drone', 'Drone', 'app-drone.html', 'Connect the real drone, step by step'],
+  ];
+  const app = document.body.dataset.app || 'docs';
+  const tabs = document.createElement('header');
+  tabs.className = 'apptabs';
+  tabs.innerHTML = `<a class="brand" href="index.html"><i>S</i><span>SAR Drone</span></a><nav aria-label="Site sections">${TABS.map(
+    ([id, label, href, tip]) =>
+      `<a href="${href}" title="${esc(tip)}"${id === app ? ' class="on" aria-current="page"' : ''}>${esc(label)}</a>`,
+  ).join('')}</nav><a class="gh" href="https://github.com/Umme-Zaiba/sar-drone">GitHub</a>`;
+  document.body.prepend(tabs);
+  if (document.body.dataset.app) return;
 
   /* ---- layout shell ---- */
   const main = document.querySelector('main.content');
@@ -249,4 +266,4 @@
   f.textContent =
     'SAR drone software documentation · source in the sar-drone GitHub repository · dotted words open a definition.';
   main.appendChild(f);
-}
+})();

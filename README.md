@@ -37,6 +37,14 @@ synthetic camera) and the ground station, then opens http://127.0.0.1:8000. With
 minutes three incidents appear. The dashboard's Simulation controls inject faults (Wi-Fi drop,
 telemetry loss, GPS loss, camera freeze, low battery).
 
+The dashboard has four tabs: **Overview** (video, telemetry, map, incidents), **Logs** (every
+pipeline step with level, source and numbers; saved as `data/flights/<id>/events.jsonl`),
+**Analytics** (KPIs and charts) and **Snapshots** (every detection photo with its box and
+confidence). APIs: `GET /api/state`, `/api/events?after=N`, `/api/analytics`, `/api/snapshots`.
+
+The docs site has three tabs: **Docs**, **Simulation** (the whole pipeline in the browser) and
+**Drone** (hardware steps, then a read-only live view of `http://127.0.0.1:8000`).
+
 ## Modes
 
 | Command | Mode | What runs |
