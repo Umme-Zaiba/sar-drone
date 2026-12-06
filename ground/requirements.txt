@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn>=0.29
+requests>=2.31
+pillow>=10.0
+numpy>=1.26
+# Optional:
+# ultralytics       # SAR_DETECTOR=yolo   (AGPL-3.0)
+# google-genai      # SAR_VERIFIER=gemini

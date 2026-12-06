@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAR Ground Station</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root { --bg:#0f1214; --panel:#171b1f; --line:#2a3036; --text:#e6e8ea; --muted:#8b949e; --ok:#3fb950; --bad:#f85149; --warn:#d29922; --accent:#ff7a1a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  .pill { padding:2px 8px; border-radius:99px; font-size:12px; border:1px solid var(--line); }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  main { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap:12px; padding:12px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; min-width:0; }
+  section h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 8px; }
+  #video { width:100%; background:#000; border-radius:4px; aspect-ratio:4/3; object-fit:contain; }
+  #map { height:420px; border-radius:4px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap:6px; }
+  .kv { background:#0f1214; border:1px solid var(--line); border-radius:4px; padding:6px 8px; }
+  .kv b { display:block; font-size:11px; color:var(--muted); font-weight:500; }
+  .inc { display:grid; grid-template-columns: 96px 1fr; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  .inc img { width:96px; height:72px; object-fit:cover; border-radius:4px; }
+  .inc button { background:#0f1214; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:2px 8px; margin:4px 4px 0 0; cursor:pointer; }
+  a { color:#58a6ff; }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>SAR Ground Station</h1>
+  <span class="pill" id="link">link: …</span>
+  <span class="pill" id="flight">flight: …</span>
+  <span class="pill" id="analysed">frames: 0</span>
+  <small id="err"></small>
+</header>
+<main>
+  <div style="display:grid; gap:12px; min-width:0">
+    <section><h2>Live camera (from the drone)</h2><img id="video" alt="live video"></section>
+    <section><h2>Telemetry (at shutter time)</h2><div class="grid" id="tel"></div><small id="skips"></small></section>
+  </div>
+  <div style="display:grid; gap:12px; min-width:0">
+    <section><h2>Map</h2><div id="map"></div></section>
+    <section><h2>Incidents</h2><div id="incidents"><small>No detections yet.</small></div></section>
+  </div>
+</main>
+<script>
+const map = L.map('map').setView([14.4644, 75.9218], 17);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+const drone = L.circleMarker([0,0], { radius: 7, color: '#58a6ff', fillOpacity: 1 }).addTo(map);
+const track = L.polyline([], { color: '#58a6ff', weight: 2, opacity: .6 }).addTo(map);
+const incMarkers = {};
+let centred = false, videoSet = false;
+const deg = r => (r * 180 / Math.PI).toFixed(1);
+const fmt = (v, d=1) => v === null || v === undefined ? '–' : Number(v).toFixed(d);
+
+async function setStatus(id, s) { await fetch(`/api/incidents/${id}/status/${s}`, { method: 'POST' }); tick(); }
+
+async function tick() {
+  let s;
+  try { s = await (await fetch('/api/state')).json(); } catch { return; }
+  if (!videoSet) { document.getElementById('video').src = s.edge_url + '/stream.mjpg'; videoSet = true; }
+  const link = document.getElementById('link');
+  link.textContent = 'link: ' + s.link; link.className = 'pill ' + (s.link === 'ok' ? 'ok' : 'bad');
+  document.getElementById('flight').textContent = 'flight: ' + s.flight_id;
+  document.getElementById('analysed').textContent = 'frames analysed: ' + s.frames_analysed;
+  document.getElementById('err').textContent = s.last_error || '';
+  const t = s.telemetry || {};
+  const batt = t.battery_v;
+  const battCls = batt == null ? '' : batt < 10.7 ? 'bad' : batt < 11.1 ? 'warn' : 'ok';
+  document.getElementById('tel').innerHTML = [
+    ['Mode', t.mode], ['Armed', t.armed ? 'YES' : 'no'], ['Alt (rel)', fmt(t.alt_rel_m) + ' m'],
+    ['Battery', `<span class="${battCls}">${fmt(batt, 2)} V</span>`], ['GPS', `fix ${t.gps_fix ?? '–'} · ${t.satellites ?? '–'} sats`],
+    ['Heading', t.yaw != null ? ((deg(t.yaw) % 360 + 360) % 360).toFixed(0) + '°' : '–'],
+    ['Roll / Pitch', t.roll != null ? `${deg(t.roll)}° / ${deg(t.pitch)}°` : '–'],
+    ['Lat, Lon', t.lat != null ? `${t.lat.toFixed(6)}, ${t.lon.toFixed(6)}` : '–'],
+  ].map(([k, v]) => `<div class="kv"><b>${k}</b>${v ?? '–'}</div>`).join('');
+  const sk = Object.entries(s.skipped || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  document.getElementById('skips').textContent = sk ? 'Skipped frames → ' + sk : '';
+  if (t.lat != null) {
+    drone.setLatLng([t.lat, t.lon]);
+    track.setLatLngs(s.track || []);
+    if (!centred) { map.setView([t.lat, t.lon], 18); centred = true; }
+  }
+  const list = document.getElementById('incidents');
+  if (s.incidents.length) list.innerHTML = s.incidents.map(i => `
+    <div class="inc">
+      <img src="/media/${i.best_image}" alt="hit">
+      <div>
+        <b>#${i.id}</b> · ${i.status} · conf ${fmt(i.best_confidence, 2)} · ${i.hits} sightings
+        ${i.verified === 1 ? '· <span class="ok">Gemini: person</span>' : i.verified === 0 ? '· <span class="warn">Gemini: no person</span>' : ''}<br>
+        <small>${i.description || ''}</small><br>
+        <a href="https://maps.google.com/?q=${i.lat},${i.lon}" target="_blank" rel="noopener">${i.lat.toFixed(6)}, ${i.lon.toFixed(6)}</a><br>
+        <button onclick="setStatus(${i.id},'confirmed')">Confirm</button><button onclick="setStatus(${i.id},'dismissed')">Dismiss</button><button onclick="setStatus(${i.id},'rescued')">Rescued</button>
+      </div>
+    </div>`).join('');
+  for (const i of s.incidents) {
+    const colour = i.status === 'dismissed' ? '#8b949e' : i.status === 'rescued' ? '#3fb950' : '#ff7a1a';
+    if (!incMarkers[i.id]) incMarkers[i.id] = L.circleMarker([i.lat, i.lon], { radius: 9, weight: 2 }).addTo(map).bindPopup(`Incident #${i.id}`);
+    incMarkers[i.id].setLatLng([i.lat, i.lon]).setStyle({ color: colour, fillColor: colour, fillOpacity: .7 });
+  }
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

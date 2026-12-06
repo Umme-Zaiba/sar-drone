@@ -1,0 +1,6 @@
+# Edge (Raspberry Pi / laptop sim). On the Pi, picamera2 comes from apt (python3-picamera2), NOT pip.
+fastapi>=0.110
+uvicorn>=0.29
+pymavlink>=2.4.41
+pillow>=10.0          # synthetic camera only
+# opencv-python       # uncomment for SAR_CAMERA=opencv on a laptop
