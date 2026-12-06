@@ -18,6 +18,7 @@ import argparse
 import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -45,7 +46,13 @@ def wait_http(url: str, seconds: float = 20) -> bool:
     return False
 
 
+def _stop_on_sigterm(*_):
+    raise KeyboardInterrupt  # same clean shutdown as Ctrl+C
+
+
 def run(procs: list[subprocess.Popen]) -> None:
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _stop_on_sigterm)
     try:
         while all(p.poll() is None for p in procs):
             time.sleep(0.5)

@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS incidents (
 CREATE TABLE IF NOT EXISTS detections (
   id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER NOT NULL REFERENCES incidents(id),
   frame_ts REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, confidence REAL NOT NULL,
-  source TEXT NOT NULL, label TEXT, image_path TEXT);
+  source TEXT NOT NULL, label TEXT, image_path TEXT,
+  cx REAL, cy REAL, bw REAL, bh REAL, img_w INTEGER, img_h INTEGER);
 CREATE INDEX IF NOT EXISTS idx_frames_flight ON frames(flight_id, frame_ts);
 CREATE INDEX IF NOT EXISTS idx_incidents_flight ON incidents(flight_id);
 """
@@ -51,10 +52,26 @@ class LocalStore:
         self.db = sqlite3.connect(self.root / "sar.db", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        # Databases created by older versions lack the box columns: add them in place.
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(detections)")}
+        for col, typ in (
+            ("cx", "REAL"),
+            ("cy", "REAL"),
+            ("bw", "REAL"),
+            ("bh", "REAL"),
+            ("img_w", "INTEGER"),
+            ("img_h", "INTEGER"),
+        ):
+            if col not in have:
+                self.db.execute(f"ALTER TABLE detections ADD COLUMN {col} {typ}")
         self.lock = threading.Lock()
         self.history_max_bytes = history_max_mb * 1024 * 1024
-        self.flight_id = time.strftime("F%Y%m%d-%H%M%S")
+        base = self.flight_id = time.strftime("F%Y%m%d-%H%M%S")
         with self.lock, self.db:
+            n = 1
+            while self.db.execute("SELECT 1 FROM flights WHERE id=?", (self.flight_id,)).fetchone():
+                n += 1  # restarted within the same second: keep flights apart
+                self.flight_id = f"{base}-{n}"
             self.db.execute(
                 "INSERT INTO flights(id, started_at) VALUES (?, ?)", (self.flight_id, time.time())
             )
@@ -180,15 +197,62 @@ class LocalStore:
             self.db.execute("UPDATE incidents SET status=? WHERE id=?", (status, incident_id))
 
     def add_detection(
-        self, incident_id: int, ts: float, lat: float, lon: float, det, image_path: str
+        self,
+        incident_id: int,
+        ts: float,
+        lat: float,
+        lon: float,
+        det,
+        image_path: str,
+        size: tuple[int, int] | None = None,
     ) -> None:
+        w, h = size or (None, None)
         with self.lock, self.db:
             self.db.execute(
                 "INSERT INTO detections(incident_id, frame_ts, lat, lon, confidence, source,"
-                " label, image_path)"
-                " VALUES (?,?,?,?,?,?,?,?)",
-                (incident_id, ts, lat, lon, det.confidence, det.source, det.label, image_path),
+                " label, image_path, cx, cy, bw, bh, img_w, img_h)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    incident_id,
+                    ts,
+                    lat,
+                    lon,
+                    det.confidence,
+                    det.source,
+                    det.label,
+                    image_path,
+                    det.cx,
+                    det.cy,
+                    det.w,
+                    det.h,
+                    w,
+                    h,
+                ),
             )
+
+    def snapshots(
+        self, flight_id: str | None = None, min_conf: float = 0.0, limit: int = 200
+    ) -> list[dict]:
+        """Every detection with its image, box and confidence, newest first (the hit history)."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT d.id, d.incident_id, d.frame_ts, d.lat, d.lon, d.confidence, d.source,"
+                " d.label, d.image_path, d.cx, d.cy, d.bw, d.bh, d.img_w, d.img_h,"
+                " i.status, i.verified, i.description FROM detections d"
+                " JOIN incidents i ON i.id = d.incident_id"
+                " WHERE i.flight_id = ? AND d.confidence >= ?"
+                " ORDER BY d.frame_ts DESC LIMIT ?",
+                (flight_id or self.flight_id, min_conf, limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def disk_bytes(self) -> int:
+        folder = self.root / "flights" / self.flight_id
+        return sum(p.stat().st_size for p in folder.rglob("*.jpg")) if folder.exists() else 0
+
+    @property
+    def events_path(self) -> Path:
+        return self.root / "flights" / self.flight_id / "events.jsonl"
 
 
 class SupabaseMirror:

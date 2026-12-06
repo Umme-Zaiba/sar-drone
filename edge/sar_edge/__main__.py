@@ -25,6 +25,7 @@ def main() -> None:
         host=CONFIG.host,
         port=CONFIG.port,
         log_level="warning",
+        timeout_graceful_shutdown=2,  # the MJPEG stream never ends on its own
     )
 
 
