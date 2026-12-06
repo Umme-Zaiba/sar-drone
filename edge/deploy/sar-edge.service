@@ -1,0 +1,19 @@
+# Copy to /etc/systemd/system/sar-edge.service on the Pi, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now sar-edge
+[Unit]
+Description=SAR drone edge service (camera + telemetry + stream)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/sar-drone/edge
+EnvironmentFile=/home/pi/sar-drone/edge/.env
+ExecStart=/home/pi/sar-drone/.venv/bin/python -m sar_edge
+Restart=always
+RestartSec=3
+# Keep Python output unbuffered so `journalctl -u sar-edge -f` shows logs immediately
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

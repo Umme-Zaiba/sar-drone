@@ -1,0 +1,3 @@
+-r edge/requirements.txt
+-r ground/requirements.txt
+pytest>=8

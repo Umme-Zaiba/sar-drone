@@ -1,0 +1,12 @@
+# Render Blueprint: deploys docs/ as a free static site.
+# Render Dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: sar-drone-docs
+    runtime: static
+    buildCommand: echo "static docs, no build"
+    staticPublishPath: ./docs
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN

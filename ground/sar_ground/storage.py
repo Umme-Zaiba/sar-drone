@@ -1,0 +1,250 @@
+"""Local-first storage with optional cloud mirror.
+
+  LocalStore     SQLite file + image folders on the laptop. Always on.
+                 Works offline (disaster zones!).
+  SupabaseMirror Copies incidents/detections + images to Supabase
+                 (Postgres + Storage) in a background
+                 thread, so a slow/absent internet connection never blocks detection.
+
+Folder layout (inside SAR_DATA_DIR):
+  sar.db                         SQLite database (flights, frames, incidents, detections)
+  flights/<flight_id>/history/   sampled frames for the "flight history" timeline (bounded size)
+  flights/<flight_id>/hits/      every frame that produced a detection (never auto-deleted)
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS flights (
+  id TEXT PRIMARY KEY, started_at REAL NOT NULL, edge_url TEXT, notes TEXT);
+CREATE TABLE IF NOT EXISTS frames (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, flight_id TEXT NOT NULL REFERENCES flights(id),
+  frame_ts REAL NOT NULL, kind TEXT NOT NULL,             -- 'history' or 'hit'
+  lat REAL, lon REAL, alt_rel_m REAL, yaw REAL, battery_v REAL,
+  image_path TEXT, telemetry_json TEXT);
+CREATE TABLE IF NOT EXISTS incidents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, flight_id TEXT NOT NULL REFERENCES flights(id),
+  first_seen REAL NOT NULL, last_seen REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
+  hits INTEGER NOT NULL DEFAULT 1, best_confidence REAL NOT NULL, best_image TEXT,
+  verified INTEGER,                                       -- NULL unknown, 1 Gemini yes, 0 Gemini no
+  description TEXT, status TEXT NOT NULL DEFAULT 'new');  -- new / confirmed / dismissed / rescued
+CREATE TABLE IF NOT EXISTS detections (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER NOT NULL REFERENCES incidents(id),
+  frame_ts REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, confidence REAL NOT NULL,
+  source TEXT NOT NULL, label TEXT, image_path TEXT);
+CREATE INDEX IF NOT EXISTS idx_frames_flight ON frames(flight_id, frame_ts);
+CREATE INDEX IF NOT EXISTS idx_incidents_flight ON incidents(flight_id);
+"""
+
+
+class LocalStore:
+    def __init__(self, data_dir: Path, history_max_mb: int):
+        self.root = data_dir
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.root / "sar.db", check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        self.lock = threading.Lock()
+        self.history_max_bytes = history_max_mb * 1024 * 1024
+        self.flight_id = time.strftime("F%Y%m%d-%H%M%S")
+        with self.lock, self.db:
+            self.db.execute(
+                "INSERT INTO flights(id, started_at) VALUES (?, ?)", (self.flight_id, time.time())
+            )
+        self._saved = 0
+
+    def _write_image(self, sub: str, ts: float, jpeg: bytes) -> str:
+        folder = self.root / "flights" / self.flight_id / sub
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{int(ts * 1000)}.jpg"
+        tmp = path.with_suffix(".tmp")
+        tmp.write_bytes(jpeg)
+        tmp.replace(path)  # atomic
+        return path.relative_to(self.root).as_posix()  # forward slashes on Windows too
+
+    def save_frame(self, kind: str, ts: float, tel: dict, jpeg: bytes) -> str:
+        rel = self._write_image("history" if kind == "history" else "hits", ts, jpeg)
+        with self.lock, self.db:
+            self.db.execute(
+                "INSERT INTO frames(flight_id, frame_ts, kind, lat, lon, alt_rel_m, yaw, battery_v,"
+                " image_path, telemetry_json)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (
+                    self.flight_id,
+                    ts,
+                    kind,
+                    tel.get("lat"),
+                    tel.get("lon"),
+                    tel.get("alt_rel_m"),
+                    tel.get("yaw"),
+                    tel.get("battery_v"),
+                    rel,
+                    json.dumps(tel),
+                ),
+            )
+        self._saved += 1
+        if kind == "history" and self._saved % 50 == 0:
+            self._prune_history()
+        return rel
+
+    def _prune_history(self) -> None:
+        """Keep history folders under the cap. Hit images are never pruned."""
+        files = sorted(
+            (self.root / "flights").glob("*/history/*.jpg"), key=lambda p: p.stat().st_mtime
+        )
+        total = sum(p.stat().st_size for p in files)
+        while files and total > self.history_max_bytes:
+            p = files.pop(0)
+            total -= p.stat().st_size
+            p.unlink(missing_ok=True)
+            with self.lock, self.db:
+                self.db.execute(
+                    "UPDATE frames SET image_path = NULL WHERE image_path = ?",
+                    (p.relative_to(self.root).as_posix(),),
+                )
+
+    def incidents(self, flight_id: str | None = None) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT * FROM incidents WHERE flight_id = ? ORDER BY first_seen DESC",
+                (flight_id or self.flight_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def flights(self) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT f.*, (SELECT COUNT(*) FROM incidents i WHERE i.flight_id = f.id)"
+                " AS incident_count "
+                "FROM flights f ORDER BY started_at DESC LIMIT 50"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def history(self, flight_id: str | None = None, limit: int = 500) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT frame_ts, kind, lat, lon, alt_rel_m, battery_v, image_path FROM frames "
+                "WHERE flight_id = ? ORDER BY frame_ts DESC LIMIT ?",
+                (flight_id or self.flight_id, limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def upsert_incident(self, inc: dict) -> int:
+        with self.lock, self.db:
+            if inc.get("id"):
+                self.db.execute(
+                    "UPDATE incidents SET last_seen=?, lat=?, lon=?, hits=?, best_confidence=?,"
+                    " best_image=?, "
+                    "verified=?, description=? WHERE id=?",
+                    (
+                        inc["last_seen"],
+                        inc["lat"],
+                        inc["lon"],
+                        inc["hits"],
+                        inc["best_confidence"],
+                        inc["best_image"],
+                        inc.get("verified"),
+                        inc.get("description"),
+                        inc["id"],
+                    ),
+                )
+                return inc["id"]
+            cur = self.db.execute(
+                "INSERT INTO incidents(flight_id, first_seen, last_seen, lat, lon, hits,"
+                " best_confidence, best_image, verified, description)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (
+                    self.flight_id,
+                    inc["first_seen"],
+                    inc["last_seen"],
+                    inc["lat"],
+                    inc["lon"],
+                    inc["hits"],
+                    inc["best_confidence"],
+                    inc["best_image"],
+                    inc.get("verified"),
+                    inc.get("description"),
+                ),
+            )
+            return cur.lastrowid
+
+    def set_status(self, incident_id: int, status: str) -> None:
+        with self.lock, self.db:
+            self.db.execute("UPDATE incidents SET status=? WHERE id=?", (status, incident_id))
+
+    def add_detection(
+        self, incident_id: int, ts: float, lat: float, lon: float, det, image_path: str
+    ) -> None:
+        with self.lock, self.db:
+            self.db.execute(
+                "INSERT INTO detections(incident_id, frame_ts, lat, lon, confidence, source,"
+                " label, image_path)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                (incident_id, ts, lat, lon, det.confidence, det.source, det.label, image_path),
+            )
+
+
+class SupabaseMirror:
+    """Best-effort cloud copy using Supabase's REST APIs (PostgREST + Storage) with plain HTTP."""
+
+    def __init__(self, url: str, key: str, bucket: str, local_root: Path):
+        self.url, self.bucket, self.root = url.rstrip("/"), bucket, local_root
+        self.headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+        self.q: queue.Queue = queue.Queue(maxsize=1000)
+        threading.Thread(target=self._loop, daemon=True, name="supabase").start()
+
+    def push_incident(self, flight_id: str, local_id: int, inc: dict) -> None:
+        try:
+            self.q.put_nowait((flight_id, local_id, dict(inc)))
+        except queue.Full:
+            pass  # cloud copy is optional; local copy is the source of truth
+
+    def _loop(self) -> None:
+        import requests
+
+        while True:
+            flight_id, local_id, inc = self.q.get()
+            try:
+                img_url = None
+                if inc.get("best_image"):
+                    path = f"{flight_id}/{Path(inc['best_image']).name}"
+                    with open(self.root / inc["best_image"], "rb") as f:
+                        requests.post(
+                            f"{self.url}/storage/v1/object/{self.bucket}/{path}",
+                            data=f,
+                            headers={
+                                **self.headers,
+                                "Content-Type": "image/jpeg",
+                                "x-upsert": "true",
+                            },
+                            timeout=15,
+                        ).raise_for_status()
+                    img_url = path
+                row = {
+                    "flight_id": flight_id,
+                    "local_id": local_id,
+                    "lat": inc["lat"],
+                    "lon": inc["lon"],
+                    "hits": inc["hits"],
+                    "best_confidence": inc["best_confidence"],
+                    "image_path": img_url,
+                    "verified": inc.get("verified"),
+                    "description": inc.get("description"),
+                    "first_seen": inc["first_seen"],
+                    "last_seen": inc["last_seen"],
+                }
+                requests.post(
+                    f"{self.url}/rest/v1/incidents?on_conflict=flight_id,local_id",
+                    json=row,
+                    headers={**self.headers, "Prefer": "resolution=merge-duplicates"},
+                    timeout=15,
+                ).raise_for_status()
+            except Exception as exc:
+                print(f"[supabase] mirror failed (kept locally): {exc!r}")
