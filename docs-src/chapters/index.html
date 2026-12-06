@@ -1,0 +1,29 @@
+<!-- index | Home | notoc -->
+<h1>SAR quadcopter software</h1>
+<p class="lede">Everything for building the search-and-rescue drone's software: a guide written for a software developer, the research documentation, a Windows command book, simulators that run in this browser, and the working code (simulation mode today, drone mode once the drone is built).</p>
+
+<div class="bd-row" style="grid-template-columns:minmax(0,1fr) 110px minmax(0,1.1fr) 110px minmax(0,.8fr)">
+  <div class="blk drone"><b>Drone</b>Pixhawk 2.4.8 flies it. Raspberry Pi 3B + Pi Camera V2 watch the ground and send frames and telemetry.</div>
+  <div class="arrow">Wi-Fi<br>frames + telemetry</div>
+  <div class="blk laptop"><b>Laptop (Windows 11)</b>Ground station: detects people, works out their GPS position, stores every flight, shows a live map.</div>
+  <div class="arrow">optional<br>internet</div>
+  <div class="blk cloud"><b>Cloud</b>Gemini or Grok second opinion (≤ ₹2,000/month), Telegram alerts, Supabase copy.</div>
+</div>
+
+<div class="cards">
+  <a class="card" href="guide-start.html"><b>1 · Software guide</b><small>From "what is a flight controller" to the exact bytes on the wire. Start here.</small></a>
+  <a class="card" href="doc-research.html"><b>2 · Documentation</b><small>What the team's design says, what was checked, what changed and why.</small></a>
+  <a class="card" href="commands.html"><b>3 · Command book</b><small>Every Windows 11 command to install, run, deploy and debug.</small></a>
+  <a class="card" href="build.html"><b>4 · The software</b><small>What is built, how to run simulation and drone mode, and the known gaps.</small></a>
+  <a class="card" href="sim-hardware.html"><b>Hardware simulator</b><small>Wire the Pixhawk, Pi, UBEC and camera; see what works and what breaks.</small></a>
+  <a class="card" href="app-sim.html"><b>Simulation page</b><small>The whole software in your browser: live logs, analytics and snapshots with confidence scores.</small></a>
+  <a class="card" href="app-drone.html"><b>Live drone page</b><small>Connect real hardware step by step, then watch the live ground station.</small></a>
+</div>
+
+<h2>The three rules behind the design</h2>
+<ol>
+  <li><b>The Pixhawk is the only pilot.</b> Battery, radio-loss and geofence failsafes live in ArduPilot. The software on the Pi and laptop watches and reports; it never commands the aircraft.</li>
+  <li><b>Every photo carries the drone's position at the moment it was taken.</b> That is what lets the laptop turn "a person at pixel (412, 160)" into a latitude and longitude.</li>
+  <li><b>Nothing depends on the internet.</b> Detection, storage and the map pins work on the phone hotspot alone. Cloud AI and alerts are extras.</li>
+</ol>
+<p class="muted">Words with a dotted orange underline, like MAVLink or UART, open a short definition when clicked.</p>

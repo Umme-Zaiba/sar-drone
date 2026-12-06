@@ -2,53 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Geolocation simulator · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
-<script src="assets/sims.js" defer></script>
+<title>Moved: Geolocation simulator · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#sim-geolocation">
+<link rel="canonical" href="index.html#sim-geolocation">
 </head>
-<body data-page="sim-geolocation">
-<main class="content">
-<h1>Geolocation simulator</h1>
-<p class="lede">How a pixel in the photo becomes a GPS point. Click anywhere on the camera frame, then tilt the drone. Orange is what our code computes; the grey ring is the original document's formula, which has the roll sign backwards.</p>
-<div class="grid2">
- <div class="panel">
-  <div class="frame" id="gFrame" role="button" tabindex="0" aria-label="Camera frame, click or use arrow keys to choose a pixel"><span class="lbl">Camera frame 640×480 · top = drone nose</span><div class="tgt" id="gTgt"></div></div>
-  <div class="ctl"><label for="gAlt">Altitude (rel.)</label><input type="range" id="gAlt" min="5" max="120" value="30"><output id="gAltO"></output></div>
-  <div class="ctl"><label for="gRoll">Roll</label><input type="range" id="gRoll" min="-25" max="25" value="10"><output id="gRollO"></output></div>
-  <div class="ctl"><label for="gPitch">Pitch</label><input type="range" id="gPitch" min="-25" max="25" value="0"><output id="gPitchO"></output></div>
-  <div class="ctl"><label for="gYaw">Heading (yaw)</label><input type="range" id="gYaw" min="0" max="359" value="0"><output id="gYawO"></output></div>
- </div>
- <div class="panel">
-  <div class="fig" style="min-height:320px"><svg id="gPlot" aria-label="Top-down view of camera footprint and target"></svg></div>
-  <div class="readout" id="gOut"></div>
- </div>
-</div>
-<h2>The maths, step by step</h2>
-<ol>
-<li><b>Footprint.</b> At height <i>h</i> the Pi Camera V2 (62.2° × 48.8° field of view) sees 2h·tan(31.1°) ≈ 1.21h wide and 2h·tan(24.4°) ≈ 0.91h tall. At 30 m: about 36 m × 27 m.</li>
-<li><b>Pixel → ray.</b> <code>forward = −(py − 240)/fy</code>, <code>right = (px − 320)/fx</code>, <code>down = 1</code>, with <code>fx = 320 / tan(31.1°)</code>, <code>fy = 240 / tan(24.4°)</code>.</li>
-<li><b>Rotate</b> the ray from the drone's body frame to North-East-Down using the Z-Y-X rotation matrix built from yaw, pitch and roll.</li>
-<li><b>Hit the ground.</b> Scale the ray until it has dropped <i>h</i> metres: <code>t = h / down</code>. North offset = <code>t·n</code>, East offset = <code>t·e</code>.</li>
-<li><b>Metres → degrees.</b> <code>lat += ΔN / 111320</code>, <code>lon += ΔE / (111320 · cos(lat))</code>.</li>
-</ol>
-<div class="plain"><b>In plain words:</b> imagine a laser pointer from the camera through the pixel you clicked. Tilting the drone tilts the laser. Where it hits the ground is the person. When the drone banks right, its belly (and the camera) faces left, so the spot moves left. The old formula moved it right.</div>
-<h2>Where this lives in the code</h2>
-<ul>
-<li><code>ground/sar_ground/geolocation.py</code>: <code>pixel_to_ned_offset</code>, <code>offset_to_latlon</code>, <code>geolocate</code>.</li>
-<li><code>tests/test_geolocation.py</code>: six tests, including "roll right moves the point left" and "level centre pixel = directly below".</li>
-<li>Use <code>relative_alt</code> (height above take-off), not altitude above sea level. Davangere is about 600 m above sea level; using that would put pins kilometres away.</li>
-</ul>
-<h2>Limits you should know</h2>
-<ul>
-<li><b>Flat ground assumed.</b> On a slope or a rooftop the error grows with the height difference.</li>
-<li><b>Camera mounting.</b> If the camera is rotated or tilted on the frame, set <code>SAR_CAM_ROTATION_DEG</code>; a few degrees of tilt at 30 m is 1–2 m of error.</li>
-<li><b>GPS itself</b> is good to about 2–5 m with a typical M8N module. Expect pins within roughly 5–10 m in real flights, not the 1–2 m of the simulation.</li>
-</ul>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#sim-geolocation">Geolocation simulator</a>.</p></body>
 </html>

@@ -2,43 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>All terms (A–Z) · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
+<title>Moved: All terms (A–Z) · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#terms">
+<link rel="canonical" href="index.html#terms">
 </head>
-<body data-page="terms">
-<main class="content" data-nolink="1" data-notoc="1">
-<h1>All terms (A–Z)</h1>
-<p class="lede">Every word that opens a popup elsewhere on this site, in one list. Filter by name or category.</p>
-<input type="search" id="tq" placeholder="Filter, e.g. UART, failsafe, MAVLink" aria-label="Filter terms" style="width:100%;max-width:480px;padding:8px 10px;font-size:16px">
-<p class="muted" id="tCount"></p>
-<div id="tList"></div>
-<style>#tList dl{margin:0}#tList .row{padding:10px 0;border-bottom:1px solid var(--line);scroll-margin-top:70px}#tList .row:target{background:var(--orsoft);border-radius:6px;padding-left:8px}#tList dt{font-weight:600}#tList dt small{font-weight:400;color:var(--muted);margin-left:8px}#tList dd{margin:4px 0 0}#tList h3{margin-top:22px}</style>
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-  const T = window.TERMS || {}, esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const keys = Object.keys(T).sort((a, b) => T[a].t.localeCompare(T[b].t, 'en', { sensitivity: 'base' }));
-  const render = q => {
-    q = (q || '').toLowerCase();
-    const hit = keys.filter(k => !q || (T[k].t + ' ' + T[k].c + ' ' + (T[k].a || []).join(' ')).toLowerCase().includes(q));
-    let html = '', letter = '';
-    for (const k of hit) {
-      const L = /[a-z]/i.test(T[k].t[0]) ? T[k].t[0].toUpperCase() : '#';
-      if (L !== letter) { if (letter) html += '</dl>'; letter = L; html += `<h3>${L}</h3><dl>`; }
-      html += `<div class="row" id="${esc(k)}"><dt>${esc(T[k].t)}<small>${esc(T[k].c)}</small></dt><dd>${esc(T[k].d)}</dd></div>`;
-    }
-    document.getElementById('tList').innerHTML = html + (letter ? '</dl>' : '');
-    document.getElementById('tCount').textContent = `${hit.length} of ${keys.length} terms`;
-  };
-  document.getElementById('tq').addEventListener('input', e => render(e.target.value));
-  render('');
-  if (location.hash) { const el = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); }
-});
-</script>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#terms">All terms (A–Z)</a>.</p></body>
 </html>

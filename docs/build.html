@@ -2,95 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>What is built & how to run it · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
+<title>Moved: What is built &amp; how to run it · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#build">
+<link rel="canonical" href="index.html#build">
 </head>
-<body data-page="build">
-<main class="content">
-<h1>What is built & how to run it</h1>
-<p class="lede">The whole software is in the <code>sar-drone</code> GitHub repository. One launcher, <code>sar.py</code>, runs every mode. Everything below was run on a Mac; CI runs the tests on Windows, macOS and Linux.</p>
-<h2>One launcher, five commands</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Command</th><th>Mode</th><th>What runs</th></tr></thead>
-<tbody>
-<tr><td><code>python sar.py sim</code></td><td><span class="tag sim">Simulation</span></td><td>Simulated Pixhawk (real MAVLink over UDP) + synthetic camera + ground station on one laptop</td></tr>
-<tr><td><code>python sar.py sitl</code></td><td><span class="tag sim">SITL</span></td><td>Same, but telemetry from real ArduPilot SITL on UDP 14551</td></tr>
-<tr><td><code>python sar.py drone</code></td><td>Drone (laptop)</td><td>Ground station talking to the real Pi at <code>SAR_EDGE_URL</code></td></tr>
-<tr><td><code>python sar.py edge</code></td><td>Drone (Pi)</td><td>Edge service by hand; normally systemd runs it</td></tr>
-<tr><td><code>python sar.py check</code></td><td>Any</td><td>Python, packages, settings, and the edge's <code>/health</code></td></tr>
-</tbody></table></div>
-
-<h2>Repository map</h2>
-<pre><code>sar.py                     launcher (sim | sitl | drone | edge | check)
-edge/sar_edge/             runs on the Pi (or the laptop in simulation)
-  config.py                settings from edge/.env
-  camera.py                picamera2 | OpenCV | synthetic camera, newest JPEG in RAM
-  telemetry.py             MAVLink reader (serial or UDP), 3 s history, shutter-time lookup
-  sim_pixhawk.py           simulated Pixhawk: survey flight, battery, failsafes, faults
-  recorder.py              black box ring buffer on the SD card
-  server.py                FastAPI: /stream.mjpg /snapshot /telemetry /health /sim/faults
-edge/deploy/               pi_setup.sh + sar-edge.service (systemd)
-ground/sar_ground/         runs on the laptop
-  config.py                settings from ground/.env
-  worker.py                poll /snapshot → gates → detect → geolocate → cluster → verify → alert
-  events.py                structured event log (events.jsonl per flight) + flight analytics
-  detectors.py             colour detector, YOLO
-  verifiers.py             cloud AI check (Gemini / Grok / Groq / OpenAI) + rate limit + ₹ budget
-  geolocation.py           pixel → GPS (rotation-matrix ray model)
-  storage.py               SQLite + image folders + optional Supabase mirror
-  alerts.py                Telegram
-  app.py                   FastAPI: dashboard, history, incidents, events, analytics, snapshots
-  static/                  console.js + console.css (the dashboard UI, also used by this site),
-                           dashboard.html, history.html
-ground/supabase/schema.sql optional cloud tables
-tests/                     pytest: geolocation, storage, verifier budget, MAVLink sim, events/API
-docs/                      this website (Render static site): Docs, Simulation and Drone tabs
-.github/workflows/ci.yml   tests on Windows, macOS, Linux</code></pre>
-
-<h2>Verified results</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Check</th><th>Result</th></tr></thead>
-<tbody>
-<tr><td><code>python -m pytest -q tests</code></td><td class="good">18 passed (macOS, Python 3.13); CI runs Python 3.12 on Windows, macOS, Linux</td></tr>
-<tr><td><code>python sar.py sim</code>: telemetry path</td><td class="good">Source "mavlink": real MAVLink packets from the simulated Pixhawk via UDP; mode AUTO</td></tr>
-<tr><td>Detection + geolocation</td><td class="good">3 of 3 synthetic victims found; position error 1.6–1.7 m</td></tr>
-<tr><td>Wi-Fi drop fault</td><td class="good">Dashboard link "down", back to "ok" after restore</td></tr>
-<tr><td>Battery fault (10.55 V)</td><td class="good">Simulated Pixhawk switched to RTL</td></tr>
-<tr><td>Flight history</td><td class="good">History rows written; images served (HTTP 200)</td></tr>
-<tr><td>AI budget guard</td><td class="good">Unit test: refuses calls past the ₹ cap; survives restart</td></tr>
-<tr><td>Event log, analytics, snapshots</td><td class="good">Simulation run: logs, 4 charts and snapshot boxes with confidence render; docs Drone tab reads a running ground station over localhost</td></tr>
-<tr><td>Docs-site access</td><td class="good">Unit test: the docs site may read (GET); cross-site writes get HTTP 403</td></tr>
-<tr><td>Ruff lint + format</td><td class="good">Clean</td></tr>
-</tbody></table></div>
-<p>Not yet run: real Pi, real Pixhawk, SITL mode, Windows by hand, cloud AI / Telegram / Supabase with real keys. See <a href="gaps.html">Known gaps</a>.</p>
-
-<h2>Dashboard tour</h2>
-<p>The same dashboard runs in three places: on the laptop (<code>http://127.0.0.1:8000</code>), in this site's <a href="app-sim.html">Simulation tab</a> (fed by an in-browser simulation) and in the <a href="app-drone.html">Drone tab</a> (fed by your laptop, read-only).</p>
-<ul>
-<li><b>Status bar:</b> SIMULATION or DRONE, link, flight mode, battery, GPS, frames, incidents, AI ₹ spent, flight id.</li>
-<li><b>Overview:</b> live camera, telemetry tiles, fault buttons (simulation only), map with track, camera footprint and incident pins, incident list with Confirm / Dismiss / Rescued.</li>
-<li><b>Logs:</b> every pipeline step as one row: time, level (debug, info, warn, error, alert), source (link, telemetry, gate, detector, incident, ai, storage, alert, worker), event and its numbers. Filter by level, source or text; export as JSONL. Saved per flight in <code>data/flights/&lt;id&gt;/events.jsonl</code>.</li>
-<li><b>Analytics:</b> KPI tiles (frames analysed, people detected, incidents, frames skipped, link up %, snapshot time, disk used, AI spend, flight time) and four charts: frames per 10 s (analysed vs skipped), people detected per 10 s, detection-confidence histogram with the threshold, and why frames were skipped. Each chart has a "Show as table" view.</li>
-<li><b>Snapshots:</b> the hit history: every detection's photo with its box and confidence score, filter by minimum confidence and incident, click for full details (GPS, pixel, AI answer, status).</li>
-<li><b>Flight history</b> (<code>/history</code>): every flight with a grid of saved frames.</li>
-</ul>
-
-<h2>Ground-station API</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Endpoint</th><th>Returns</th></tr></thead>
-<tbody>
-<tr><td><code>GET /api/state</code></td><td>Link, telemetry, track, skipped counts, incidents, AI status</td></tr>
-<tr><td><code>GET /api/events?after=N</code></td><td><code>{seq, events}</code>: log events newer than <code>N</code></td></tr>
-<tr><td><code>GET /api/analytics</code></td><td>Totals, skip reasons, confidence bins, 10 s timeline, incidents by status</td></tr>
-<tr><td><code>GET /api/snapshots?min_conf=0.6</code></td><td>Detections with image path, box, confidence, incident status</td></tr>
-<tr><td><code>POST /api/incidents/{id}/status/{status}</code></td><td>Confirm / dismiss / rescued (same-origin only)</td></tr>
-</tbody></table></div>
-<p>The docs site (<code>https://sar-drone.onrender.com</code>) may read the <code>GET</code> endpoints. Add more origins with <code>SAR_DOCS_ORIGINS</code> in <code>ground/.env</code>.</p>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#build">What is built &amp; how to run it</a>.</p></body>
 </html>

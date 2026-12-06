@@ -1,0 +1,42 @@
+<!-- guide-hardware | Drone hardware for software people |  -->
+<h1>Drone hardware for software people</h1>
+<p class="lede">You don't need to build the drone to write its software, but you need to know what each part promises, what data it gives you, and how it fails.</p>
+
+<h2>Block diagram</h2>
+<p>The diagram is on the <a href="sim-hardware.html">Hardware setup simulator</a> chapter: wire it, power it on, break wires and see the effect.</p>
+
+<h2>Power: where the electricity goes</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Part</th><th>Job</th><th>What goes wrong</th></tr></thead>
+<tbody>
+<tr><td>3S 1800 mAh LiPo</td><td>11.1 V nominal, 12.6 V full. Feeds everything through an XT60 plug.</td><td>Voltage sags under load; below ~3.3 V per cell it is damaged. Short flight time with this payload.</td></tr>
+<tr><td>Power module</td><td>Gives the Pixhawk clean 5 V and measures battery volts and amps.</td><td>Uncalibrated, so the battery failsafe triggers at the wrong time.</td></tr>
+<tr><td>F450 frame PDB</td><td>Splits battery power to the four ESCs.</td><td>Loose solder joint = motor cuts out.</td></tr>
+<tr><td>5 V / 3 A UBEC</td><td>Separate regulator just for the Raspberry Pi, into GPIO pins 2/4 (5 V) and 6 (GND).</td><td>Too weak a supply makes the Pi brown out (reboot) when Wi-Fi and the camera peak.</td></tr>
+</tbody></table></div>
+
+<h2>Flight: the parts the Pixhawk controls</h2>
+<ul>
+<li><b>ESCs and motors:</b> four brushless motors, each driven by an ESC that the Pixhawk commands.</li>
+<li><b>GPS + compass module:</b> position and heading. Mounted on a mast, away from the Pi and power wires that disturb the compass.</li>
+<li><b>RC receiver:</b> the FlySky receiver turns the pilot's sticks into signals for the Pixhawk. Its failsafe must be set so the Pixhawk can tell when the radio is lost.</li>
+<li><b>Pixhawk sensors:</b> IMU (gyro + accelerometer) and barometer, fused by the EKF into one estimate of where the drone is and how it is tilted.</li>
+</ul>
+
+<h2>Mission: the parts our software uses</h2>
+<ul>
+<li><b>Raspberry Pi 3B:</b> quad-core 1.2 GHz, 1 GB RAM, 2.4 GHz Wi-Fi, 40-pin GPIO header, camera connector. Runs Raspberry Pi OS Lite (no desktop).</li>
+<li><b>Pi Camera V2:</b> 8 MP Sony IMX219, field of view about 62.2° × 48.8°. Mounted looking straight down (nadir). At 30 m one frame covers about 36 m × 27 m.</li>
+<li><b>TELEM2 cable:</b> your 10-wire Dupont strip spliced onto the Pixhawk's 6-pin DF13 plug. Only three wires carry data: TX, RX and GND. Details on <a href="guide-connection.html">How the drone connects</a>.</li>
+</ul>
+
+<h2>What the software can trust, and when</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Data</th><th>Typical quality</th><th>When not to trust it</th></tr></thead>
+<tbody>
+<tr><td>GPS position</td><td>A few metres</td><td>Fix below 3D, few satellites, right after power-on</td></tr>
+<tr><td>Relative altitude</td><td>About a metre</td><td>Hilly ground: it is height above the take-off point, not above the ground below</td></tr>
+<tr><td>Roll / pitch</td><td>Fractions of a degree</td><td>Hard manoeuvres; we skip frames tilted over 25°</td></tr>
+<tr><td>Yaw (heading)</td><td>A few degrees</td><td>Compass near power wires or uncalibrated</td></tr>
+<tr><td>Battery voltage</td><td>±0.1 V once calibrated</td><td>Before the power module is calibrated</td></tr>
+</tbody></table></div>

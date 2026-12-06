@@ -1,0 +1,37 @@
+<!-- sim-hardware | Hardware setup simulator |  -->
+<h1>Hardware setup simulator</h1>
+<p class="lede">Wire the drone the way you plan to, then power it on. The diagram turns red where something breaks and the boot log says why. It starts as a <b>fresh Pi</b>: correct cable, but the Linux serial setup not done yet.</p>
+<div class="grid2">
+ <div class="fig panel" style="min-height:460px;padding:0"><svg id="hwBlock" role="img" aria-label="Hardware wiring diagram with live status"></svg></div>
+ <div class="panel">
+  <div class="btns"><button class="btn" data-preset="fresh">Fresh Pi</button><button class="btn" data-preset="correct">Correct build</button><button class="btn" data-preset="mistakes">Common mistakes</button><button class="btn on" id="hwBoot">Power on</button></div>
+  <form id="hwForm" onsubmit="return false" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px">
+   <label>TELEM2 TX/RX<select name="uart"><option value="crossed">Crossed: TX→pin 10, RX→pin 8</option><option value="straight">Straight: TX→pin 8</option><option value="open">Not connected</option></select></label>
+   <label>Ground wire<select name="gnd"><option value="yes">DF13 pin 6 → Pi pin 6</option><option value="no">Missing</option></select></label>
+   <label>DF13 pin 1 (+5 V)<select name="t5v"><option value="taped">Taped off</option><option value="tied">Joined to Pi 5 V</option></select></label>
+   <label>Pi power<select name="pipower"><option value="ubec">UBEC 5 V/3 A → pins 2 + 6</option><option value="telem">Pixhawk TELEM 5 V</option><option value="none">None</option></select></label>
+   <label>Camera ribbon<select name="cam"><option value="seated">Seated correctly</option><option value="loose">Loose or reversed</option></select></label>
+   <label>Linux serial console<select name="console"><option value="off">Disabled (pi_setup.sh)</option><option value="on">Enabled (default)</option></select></label>
+   <label>Bluetooth UART<select name="bt"><option value="disabled">dtoverlay=disable-bt</option><option value="default">Default (BT has PL011)</option></select></label>
+   <label>SERIAL2_BAUD<select name="baud"><option value="57600">57 (57600) = code</option><option value="115200">115 (115200) ≠ code</option></select></label>
+   <label>SERIAL2_PROTOCOL<select name="proto"><option value="2">2 (MAVLink 2)</option><option value="0">Other / unset</option></select></label>
+   <label>Hotspot band<select name="band"><option value="24">2.4 GHz WPA2</option><option value="5">5 GHz</option></select></label>
+   <label>RC receiver failsafe<select name="rcfs"><option value="set">Set (throttle low / no pulses)</option><option value="hold">Hold last position</option></select></label>
+  </form>
+  <div class="readout" id="hwRes"></div>
+ </div>
+</div>
+<h2>Boot log</h2>
+<div class="log" id="hwLog" style="height:auto;min-height:150px" aria-live="polite"></div>
+
+<h2>What this shows about your wiring plan</h2>
+<p>Your 10-wire Dupont strip spliced onto the DF13 plug is a good way to wire TELEM2 and the UBEC with no soldering on the Pi. Press <b>Fresh Pi</b>, then <b>Correct build</b>: the only difference is two Linux settings, and they decide whether MAVLink works at all. That's why <code>pi_setup.sh</code> stays in the plan even with perfect wiring. Details on <a href="guide-connection.html">How the drone connects to the software</a>.</p>
+<h2>Bench checklist (props off)</h2>
+<ol>
+<li>Continuity test every spliced wire with a multimeter before plugging in.</li>
+<li>Pi alone on the UBEC first: check 4.9–5.2 V on pins 2 and 6.</li>
+<li>Then connect TELEM2 and run the heartbeat test from the <a href="commands.html#pi">command book</a>.</li>
+<li>Then camera: <code>rpicam-hello --list-cameras</code>.</li>
+<li>Then the service and <code>python sar.py check</code> from the laptop.</li>
+</ol>
+<style>#hwForm label{display:grid;gap:3px;font-size:13px;color:var(--muted)}#hwForm select{font-size:15px;padding:6px 8px}</style>

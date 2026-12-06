@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAR Drone · Live drone</title>
+<meta name="description" content="Connect the real search-and-rescue drone step by step, then watch people found, alerts, analytics and logs live.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="assets/site.css?v=20261207b">
+<link rel="stylesheet" href="assets/console.css?v=20261207b">
+<script src="assets/console.js?v=20261207b" defer></script>
+</head>
+<body data-page="drone">
+<a class="skip" href="#main">Skip to content</a>
+<header class="apptabs">
+  <a class="brand" href="index.html#sim"><i aria-hidden="true">S</i><span>SAR Drone</span></a>
+  <nav aria-label="Pages">
+    <a href="index.html#sim">Simulation &amp; Guide</a>
+    <a href="drone.html" class="on" aria-current="page">Live drone</a>
+  </nav>
+  <a class="gh" href="https://github.com/Umme-Zaiba/sar-drone">GitHub</a>
+</header>
+<main id="main">
+<div class="hero">
+  <h1>Live drone</h1>
+  <p>Everything to go from a blank microSD card to a live flight, one step at a time. When the setup is done, press <b>Connect</b> at the bottom: this page then shows the real flight, with people found and their exact GPS position, alerts, simple analytics and the full log.</p>
+</div>
+
+<section class="setup" aria-label="Step-by-step setup">
+  <div class="setuphead"><h2>Step-by-step setup</h2><span class="prog" id="prog"></span><button type="button" id="expand" class="mini">Open all</button></div>
+  <p class="muted">Click a step to open it. Every command has a <b>Copy</b> button: paste it where the label says (laptop PowerShell, or the Pi's SSH window). Tick a step when it's done; ticks are saved in this browser.</p>
+<h3 class="phase">Before the Pi arrives <small>Do these on the laptop today.</small></h3>
+<details class="step" data-k="tools"><summary><input type="checkbox" aria-label="Mark step 1 done" title="Mark done"><span class="num">1</span><span class="ttl">Install Python, Git and VS Code on the laptop</span><span class="meta"><span class="badge">Laptop</span> 10 min</span></summary><div class="body"><p>Open <b>PowerShell</b> (Start → type "PowerShell") and run these one at a time:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>winget install -e --id Python.Python.3.12</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>winget install -e --id Git.Git</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>winget install -e --id Microsoft.VisualStudioCode</code></pre></div>
+<p>Close PowerShell and open it again, so Windows finds the new commands. Check they work:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>py -3.12 --version</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>git --version</code></pre></div>
+<p class="tip">If <code>py -3.12</code> isn't found, use <code>python</code> instead. Any Python from 3.11 to 3.13 is fine.</p></div></details>
+<details class="step" data-k="code"><summary><input type="checkbox" aria-label="Mark step 2 done" title="Mark done"><span class="num">2</span><span class="ttl">Get the code and run the simulator</span><span class="meta"><span class="badge">Laptop</span> 15 min</span></summary><div class="body"><p>In PowerShell, go to the folder where you keep code, then run these one at a time:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>git clone https://github.com/Umme-Zaiba/sar-drone.git</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>cd sar-drone</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>py -3.12 -m venv .venv</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>.\.venv\Scripts\Activate.ps1</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python -m pip install --upgrade pip</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>pip install -r requirements-dev.txt</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>copy edge\.env.sim.example edge\.env</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>copy ground\.env.example ground\.env</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python -m pytest -q tests</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python sar.py check</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python sar.py sim</code></pre></div>
+<p>The last command starts a pretend drone plus the ground station and opens the dashboard at <code>http://127.0.0.1:8000</code>. Within about 2 minutes, people found should appear. Press <b>Ctrl+C</b> to stop it.</p>
+<p>While it runs, press <b>Connect</b> at the bottom of this page: you will see the same flight here.</p>
+<p class="tip">If <code>Activate.ps1</code> is blocked, run this once and try again:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></pre></div>
+<p class="tip">Port 5000 or 8000 already in use? Find and stop the old program:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>Get-NetTCPConnection -LocalPort 8000 | Select OwningProcess</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>Stop-Process -Id &lt;the number shown&gt;</code></pre></div></div></details>
+<details class="step" data-k="practise"><summary><input type="checkbox" aria-label="Mark step 3 done" title="Mark done"><span class="num">3</span><span class="ttl">Practise on the simulator</span><span class="meta"><span class="badge">Laptop</span> as long as you like</span></summary><div class="body"><ul>
+<li>On the dashboard's <b>Overview</b>, use the test buttons (cut Wi-Fi, lose GPS, low battery) and watch the <b>Activity</b> and <b>Analytics</b> tabs react. That's what you'll be watching on the real drone.</li>
+<li>Click a person in <b>People found</b> to see the exact GPS position, copy it, or open it in Google Maps.</li>
+<li>Turn on alerts to get a notification each time a new person is found.</li>
+</ul></div></details>
+<details class="step" data-k="card"><summary><input type="checkbox" aria-label="Mark step 4 done" title="Mark done"><span class="num">4</span><span class="ttl">Check the microSD card is genuine</span><span class="meta"><span class="badge">microSD</span> 10 min</span></summary><div class="body"><p>Fake or worn-out cards are the most common reason a Pi corrupts itself mid-flight. 16 GB is plenty: the OS plus the software uses about 4 GB.</p>
+<ol>
+<li>Put the card in the laptop (SD slot with a microSD adapter, or a USB card reader).</li>
+<li>Download <b>H2testw</b> (free, no install needed) and run it.</li>
+<li>Pick the card's drive letter and click <b>Write + Verify</b>.</li>
+<li>It must say <b>"Test finished without errors"</b> with about 14–15 GB. If it shows errors, buy a new card: SanDisk or Samsung, marked A1 or A2.</li>
+</ol></div></details>
+<details class="step" data-k="flash"><summary><input type="checkbox" aria-label="Mark step 5 done" title="Mark done"><span class="num">5</span><span class="ttl">Flash Raspberry Pi OS onto the microSD</span><span class="meta"><span class="badge">microSD</span> 15 min</span></summary><div class="body"><ol>
+<li>Go to <b>raspberrypi.com/software</b>, download <b>Raspberry Pi Imager for Windows</b> and install it.</li>
+<li>Open Imager and set the three buttons:
+<div class="tbl"><table><thead><tr><th>Button</th><th>Choose</th></tr></thead><tbody>
+<tr><td>Choose Device</td><td>Raspberry Pi 3</td></tr>
+<tr><td>Choose OS</td><td>Raspberry Pi OS (other) → <b>Raspberry Pi OS Lite (64-bit)</b>. Lite has no desktop, so it's lighter and faster for a drone.</td></tr>
+<tr><td>Choose Storage</td><td>Your microSD card. Check the size says about 15 GB so you don't wipe the wrong drive.</td></tr>
+</tbody></table></div></li>
+<li>Click <b>Next</b>. When it asks "Use OS customisation?", click <b>Edit Settings</b>:
+<ul>
+<li><b>General tab</b>
+<ul>
+<li>Set hostname: <code>sardrone</code> (you'll reach the Pi as <code>sardrone.local</code>)</li>
+<li>Set username and password: for example <code>pi</code> and a password you'll remember</li>
+<li>Configure wireless LAN: your phone hotspot's name (exactly, capitals included) and password; country <b>IN</b></li>
+<li>Locale: time zone <b>Asia/Kolkata</b>, keyboard <b>us</b></li>
+</ul></li>
+<li><b>Services tab</b>: Enable SSH → Use password authentication</li>
+</ul>
+Click <b>Save</b>, then <b>Yes</b>.</li>
+<li>Imager warns that all data will be erased: click <b>Yes</b>. Writing and checking takes 5–10 minutes.</li>
+<li>When it says <b>"Write Successful"</b>, remove the card.</li>
+</ol>
+<p class="tip">If Windows says "You need to format the disk", click <b>Cancel</b>. That's normal: Windows can't read the Pi's partition. <b>Never click Format.</b> Made a mistake? Run Imager again: it overwrites everything.</p></div></details>
+<details class="step" data-k="uart"><summary><input type="checkbox" aria-label="Mark step 6 done" title="Mark done"><span class="num">6</span><span class="ttl">Switch on the Pixhawk serial port on the card (optional)</span><span class="meta"><span class="badge">microSD</span> 5 min</span></summary><div class="body"><p>The setup script in step 10 does this too, so you can skip it. Doing it now means the serial port is ready on the very first boot.</p>
+<p>Put the card back in the laptop. Windows shows a small drive called <b>bootfs</b>. If it asks to format anything, click <b>Cancel</b>.</p>
+<p><b>A.</b> Open <code>config.txt</code> with Notepad, scroll to the very bottom and add these two lines:</p>
+<div class="cmd"><span class="where">Notepad</span><pre><code>enable_uart=1
+dtoverlay=disable-bt</code></pre></div>
+<ul><li>The first line turns on the serial pins (GPIO14/15) that connect to the Pixhawk's TELEM2.</li>
+<li>The second turns off Bluetooth. On the Pi 3B, Bluetooth takes the good serial port and leaves a weaker one that drops data.</li></ul>
+<p><b>B.</b> Open <code>cmdline.txt</code> in Notepad. It's one long line. Delete just this part, including the space after it:</p>
+<div class="cmd"><span class="where">Notepad</span><pre><code>console=serial0,115200 </code></pre></div>
+<p>Otherwise Linux prints its own messages onto the Pixhawk's wire. Keep everything on one line. Save.</p>
+<p><b>C.</b> Eject the drive safely and keep the card in its case.</p></div></details>
+<details class="step" data-k="cable"><summary><input type="checkbox" aria-label="Mark step 7 done" title="Mark done"><span class="num">7</span><span class="ttl">Make the DF13 → Dupont cable</span><span class="meta"><span class="badge">Hardware</span> 30 min</span></summary><div class="body"><p>The Pixhawk 2.4.8 TELEM2 port is a 6-pin DF13 connector. Pin 1 is the red-wire end.</p>
+<div class="tbl"><table><thead><tr><th>DF13 pin</th><th>Signal</th><th>Connect to the Pi</th></tr></thead><tbody>
+<tr><td>1</td><td>+5 V</td><td><b>Do not connect.</b> Tape it off: the Pi gets 5 V from the UBEC.</td></tr>
+<tr><td>2</td><td>TX (Pixhawk sends)</td><td>Pin 10 (GPIO15, RXD)</td></tr>
+<tr><td>3</td><td>RX (Pixhawk receives)</td><td>Pin 8 (GPIO14, TXD)</td></tr>
+<tr><td>4, 5</td><td>CTS, RTS</td><td>Not connected</td></tr>
+<tr><td>6</td><td>GND</td><td>Pin 6 (or any GND pin)</td></tr>
+</tbody></table></div>
+<p>UBEC to the Pi: UBEC 5 V → pin 2, UBEC GND → pin 6. Solder each joint and cover it with heat-shrink. Check every wire end to end with a multimeter before plugging in. <a href="index.html#guide-connection">Full connection guide →</a></p></div></details>
+<details class="step" data-k="params"><summary><input type="checkbox" aria-label="Mark step 8 done" title="Mark done"><span class="num">8</span><span class="ttl">Set the Pixhawk parameters (Mission Planner)</span><span class="meta"><span class="badge">Pixhawk</span> 20 min</span></summary><div class="body"><p>This doesn't need the Pi. Install <b>Mission Planner</b> on Windows, connect the Pixhawk over USB, then <b>Config → Full Parameter List</b>. Set these, click <b>Write Params</b>, then reboot the Pixhawk.</p>
+<div class="tbl"><table><thead><tr><th>Parameter</th><th>Value</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>SERIAL2_PROTOCOL</code></td><td>2</td><td>MAVLink 2 on TELEM2</td></tr>
+<tr><td><code>SERIAL2_BAUD</code></td><td>57</td><td>57600 baud</td></tr>
+<tr><td><code>BRD_SER2_RTSCTS</code></td><td>0</td><td>No flow control</td></tr>
+<tr><td><code>BATT_MONITOR</code></td><td>4</td><td>Read battery voltage and current</td></tr>
+<tr><td><code>BATT_LOW_VOLT</code> / <code>BATT_FS_LOW_ACT</code></td><td>10.6 / 2</td><td>Low battery → return home</td></tr>
+<tr><td><code>BATT_CRT_VOLT</code> / <code>BATT_FS_CRT_ACT</code></td><td>10.2 / 1</td><td>Critical battery → land</td></tr>
+<tr><td><code>FS_THR_ENABLE</code></td><td>1</td><td>Radio signal lost → return home</td></tr>
+<tr><td><code>FENCE_ENABLE, FENCE_TYPE, FENCE_ALT_MAX, FENCE_RADIUS, FENCE_ACTION</code></td><td>1, 3, 60, 150, 1</td><td>Stay within 60 m high and 150 m from home</td></tr>
+<tr><td><code>RTL_ALT</code></td><td>3000</td><td>Climb to 30 m before returning</td></tr>
+<tr><td><code>ARMING_CHECK</code></td><td>1</td><td>All safety checks on</td></tr>
+<tr><td><code>FS_GCS_ENABLE</code></td><td>0</td><td>A Wi-Fi drop must not trigger return home</td></tr>
+</tbody></table></div>
+<p><a href="index.html#doc-safety">Why each one matters →</a></p></div></details>
+<h3 class="phase">When the Pi arrives <small>Needs the Pi, camera and Pixhawk on the bench.</small></h3>
+<details class="step" data-k="boot"><summary><input type="checkbox" aria-label="Mark step 9 done" title="Mark done"><span class="num">9</span><span class="ttl">First boot and log in</span><span class="meta"><span class="badge">Pi</span> 5 min</span></summary><div class="body"><ol>
+<li>Put the card in the Pi and fit the camera ribbon cable. <b>Always fit the camera with the power off.</b></li>
+<li>Turn on your phone hotspot (2.4 GHz: the Pi 3B has no 5 GHz Wi-Fi). Connect the laptop to the same hotspot.</li>
+<li>Power the Pi from a proper 5 V 2.5 A supply. Wait 2–3 minutes: the first boot is slow.</li>
+<li>In PowerShell on the laptop:</li>
+</ol>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>ping sardrone.local</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>ssh pi@sardrone.local</code></pre></div>
+<p>Type <code>yes</code> the first time, then your password. Use your own username in place of <code>pi</code>.</p>
+<p class="tip">If <code>sardrone.local</code> isn't found, open the hotspot settings on your phone, find the Pi's IP address in the connected-devices list and use that, for example <code>ssh pi@192.168.43.25</code>.</p></div></details>
+<details class="step" data-k="install"><summary><input type="checkbox" aria-label="Mark step 10 done" title="Mark done"><span class="num">10</span><span class="ttl">Update the Pi and install the drone software</span><span class="meta"><span class="badge">Pi</span> 20 min</span></summary><div class="body"><p>Run these one by one on the Pi, inside the SSH window:</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>sudo apt update &amp;&amp; sudo apt full-upgrade -y</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>sudo apt install -y git</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>git clone https://github.com/Umme-Zaiba/sar-drone.git</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>cd sar-drone</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>bash edge/deploy/pi_setup.sh</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>sudo reboot</code></pre></div>
+<p><code>pi_setup.sh</code> installs the camera library and Python packages, frees the serial port for the Pixhawk, turns off Wi-Fi power saving, limits log size, and sets the drone software to start by itself on every boot. It takes 10–20 minutes on a Pi 3B.</p></div></details>
+<details class="step" data-k="check"><summary><input type="checkbox" aria-label="Mark step 11 done" title="Mark done"><span class="num">11</span><span class="ttl">Check the Pi works</span><span class="meta"><span class="badge">Pi</span> 5 min</span></summary><div class="body"><p>After the reboot, log in again (<code>ssh pi@sardrone.local</code>) and run:</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>rpicam-hello --list-cameras</code></pre></div>
+<p>It should list <b>imx219</b> (the Camera V2).</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>ls -l /dev/serial0</code></pre></div>
+<p>It should point to <b>ttyAMA0</b>: Bluetooth gave up the good port.</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>grep -E &#x27;enable_uart|disable-bt&#x27; /boot/firmware/config.txt</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>sudo systemctl status sar-edge</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>curl http://localhost:5000/health</code></pre></div>
+<p>Then on the laptop, open <code>http://sardrone.local:5000/health</code> in a browser. If it shows text in curly brackets (JSON), the Pi side is done.</p></div></details>
+<details class="step" data-k="wire"><summary><input type="checkbox" aria-label="Mark step 12 done" title="Mark done"><span class="num">12</span><span class="ttl">Wire the Pi to the Pixhawk and power</span><span class="meta"><span class="badge">Hardware</span> 15 min</span></summary><div class="body"><p>With everything <b>unpowered</b>: plug the DF13 cable into TELEM2, the Dupont ends onto Pi pins 8, 10 and 6, and the UBEC onto pins 2 and 6. Pin 1 (+5 V) of the DF13 stays taped off. <a href="index.html#guide-connection">Connection guide →</a> · <a href="index.html#sim-hardware">Try the wiring in the simulator →</a></p></div></details>
+<details class="step" data-k="bench"><summary><input type="checkbox" aria-label="Mark step 13 done" title="Mark done"><span class="num">13</span><span class="ttl">Bench test with propellers OFF</span><span class="meta"><span class="badge">Pi</span> 10 min</span></summary><div class="body"><p><b>Remove all propellers.</b> Power the drone from the battery. Log in to the Pi and check that the Pixhawk talks to it:</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>~/sar-drone/.venv/bin/python -c &quot;from pymavlink import mavutil; m=mavutil.mavlink_connection(&#x27;/dev/serial0&#x27;, baud=57600); print(m.wait_heartbeat(timeout=10))&quot;</code></pre></div>
+<p>It should print a <b>HEARTBEAT</b> within 10 seconds. If it prints <code>None</code>: check TX/RX are crossed, ground is shared, and <code>SERIAL2_PROTOCOL=2</code>, <code>SERIAL2_BAUD=57</code>.</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>vcgencmd get_throttled</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>vcgencmd measure_temp</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>journalctl -u sar-edge -f</code></pre></div>
+<p><code>get_throttled</code> must print <code>throttled=0x0</code>. Anything else means low voltage or overheating: check the UBEC. Press <b>Ctrl+C</b> to leave the log.</p></div></details>
+<h3 class="phase">Flight day <small>Every time you fly.</small></h3>
+<details class="step" data-k="laptopcfg"><summary><input type="checkbox" aria-label="Mark step 14 done" title="Mark done"><span class="num">14</span><span class="ttl">Point the laptop at the drone</span><span class="meta"><span class="badge">Laptop</span> 5 min</span></summary><div class="body"><ol>
+<li>Windows: Settings → Network &amp; internet → Wi-Fi → the hotspot → <b>Network profile type: Private</b>.</li>
+<li>Open the settings file:</li>
+</ol>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>notepad ground\.env</code></pre></div>
+<p>Set this line (or use the Pi's IP address), save:</p>
+<div class="cmd"><span class="where">Notepad</span><pre><code>SAR_EDGE_URL=http://sardrone.local:5000</code></pre></div>
+<p class="tip">Optional extras in the same file: <code>SAR_VERIFIER=gemini</code> and <code>SAR_AI_API_KEY=…</code> for the AI double-check (₹2,000 monthly cap), <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> for phone alerts.</p></div></details>
+<details class="step" data-k="run"><summary><input type="checkbox" aria-label="Mark step 15 done" title="Mark done"><span class="num">15</span><span class="ttl">Start the ground station</span><span class="meta"><span class="badge">Laptop</span> 2 min</span></summary><div class="body"><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>cd $HOME\sar-drone</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>.\.venv\Scripts\Activate.ps1</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python sar.py check</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python sar.py drone</code></pre></div>
+<p><code>check</code> confirms the Pi answers. <code>drone</code> starts the ground station and opens the dashboard. If Windows Firewall asks about Python, allow <b>Private networks</b> only.</p></div></details>
+<details class="step" data-k="connect"><summary><input type="checkbox" aria-label="Mark step 16 done" title="Mark done"><span class="num">16</span><span class="ttl">Connect this page</span><span class="meta"><span class="badge">Laptop</span> 1 min</span></summary><div class="body"><p>Press <b>Connect</b> below. Chrome may ask to let this site reach devices on your local network: choose <b>Allow</b>. Then go through the <a href="index.html#doc-safety">pre-flight checklist</a> before every flight.</p></div></details>
+
+<details class="step ref"><summary><span class="num">⋯</span><span class="ttl">Everyday commands</span><span class="meta">update · logs · backups</span></summary><div class="body">
+<p><b>Update the laptop</b> to the latest code:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>cd $HOME\sar-drone</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>git pull</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>.\.venv\Scripts\Activate.ps1</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>pip install -r requirements-dev.txt</code></pre></div>
+<p><b>Update the Pi</b> from the laptop in one go:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>ssh pi@sardrone.local &quot;cd ~/sar-drone &amp;&amp; git pull &amp;&amp; ~/sar-drone/.venv/bin/pip install -r edge/requirements.txt &amp;&amp; sudo systemctl restart sar-edge&quot;</code></pre></div>
+<p><b>On the Pi</b>: live log, restart, stop, disk space, black-box size:</p>
+<div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>journalctl -u sar-edge -f</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>sudo systemctl restart sar-edge</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>sudo systemctl stop sar-edge</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>df -h /</code></pre></div><div class="cmd"><span class="where">On the Pi · SSH window</span><pre><code>du -sh ~/blackbox</code></pre></div>
+<p><b>On the laptop</b>: open the saved flights, copy the Pi's black box, back up, check the drone's health:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>explorer ground\data</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>scp -r pi@sardrone.local:~/blackbox .\blackbox_from_pi</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>Compress-Archive -Path ground\data -DestinationPath &quot;sar-backup-$(Get-Date -Format yyyyMMdd).zip&quot;</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>curl.exe http://sardrone.local:5000/health</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>type ground\data\ai_usage.json</code></pre></div>
+<p><b>Simulation without a browser window</b>, and the flight history page:</p>
+<div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>python sar.py sim --no-browser</code></pre></div><div class="cmd"><span class="where">PowerShell · laptop</span><pre><code>start http://127.0.0.1:8000/history</code></pre></div>
+<p>More: <a href="index.html#commands">the full command book</a> (SITL, macOS, troubleshooting).</p>
+</div></details>
+</section>
+
+<section class="connect" aria-label="Connect to the ground station">
+  <div class="card2">
+    <h2>Connect to the ground station</h2>
+    <p class="muted" style="margin:0">The ground station runs on your laptop. Leave the address as it is unless you changed it.</p>
+    <div class="ctrl">
+      <label class="lbl" for="url" style="margin-left:0">Address</label>
+      <input type="url" id="url" value="http://127.0.0.1:8000" spellcheck="false">
+      <button type="button" id="go" class="primary">Connect</button>
+      <button type="button" id="stop" hidden>Disconnect</button>
+      <a class="lbl" id="open" href="http://127.0.0.1:8000" target="_blank" rel="noopener">Open on the laptop ↗</a>
+    </div>
+    <div class="connmsg idle" id="msg" role="status">Not connected yet.</div>
+  </div>
+</section>
+<div class="appconsole" style="margin-top:14px"><div id="console"></div></div>
+</main>
+<script>
+addEventListener("DOMContentLoaded", () => {
+  const $ = (id) => document.getElementById(id);
+
+  /* checklist: ticks are remembered in this browser */
+  const KEY = "sar-setup-v2";
+  const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+  const items = [...document.querySelectorAll("details.step[data-k]")];
+  const refresh = () => {
+    const n = items.filter((d) => d.querySelector("input").checked).length;
+    $("prog").textContent = `${n} of ${items.length} done`;
+    items.forEach((d) => d.classList.toggle("done", d.querySelector("input").checked));
+  };
+  items.forEach((d) => {
+    const box = d.querySelector("input");
+    box.checked = !!saved[d.dataset.k];
+    box.addEventListener("click", (e) => e.stopPropagation());
+    box.addEventListener("change", () => {
+      saved[d.dataset.k] = box.checked;
+      localStorage.setItem(KEY, JSON.stringify(saved));
+      refresh();
+    });
+  });
+  refresh();
+  const firstOpen = items.find((d) => !d.querySelector("input").checked);
+  if (firstOpen) firstOpen.open = true;
+  $("expand").addEventListener("click", () => {
+    const all = [...document.querySelectorAll("details.step")];
+    const open = !all.every((d) => d.open);
+    all.forEach((d) => (d.open = open));
+    $("expand").textContent = open ? "Close all" : "Open all";
+  });
+
+  /* copy buttons on every command */
+  for (const pre of document.querySelectorAll(".cmd pre")) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "copy";
+    b.textContent = "Copy";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, "")); b.textContent = "Copied"; }
+      catch { b.textContent = "Select + copy"; }
+      setTimeout(() => (b.textContent = "Copy"), 1500);
+    });
+    pre.parentElement.appendChild(b);
+  }
+
+  /* live connection (read-only: confirming incidents stays on the laptop) */
+  let live = null, failures = 0;
+  const msg = (cls, html) => { $("msg").className = "connmsg " + cls; $("msg").innerHTML = html; };
+  function stop() {
+    live?.stop();
+    live = null;
+    $("console").replaceChildren();
+    $("console").className = "";
+    $("go").hidden = false;
+    $("stop").hidden = true;
+  }
+  $("go").addEventListener("click", () => {
+    stop();
+    const base = $("url").value.trim().replace(/\/$/, "");
+    $("open").href = base;
+    failures = 0;
+    msg("idle", "Connecting to " + base + " …");
+    const a = SARConsole.groundAdapter(base, {
+      title: "Live flight",
+      readOnly: true,
+      onStatus(err) {
+        if (!err) {
+          if (failures !== -1) msg("ok", "Connected to the ground station. If the camera picture stays blank, open it on the laptop: browsers block the drone's video inside this page.");
+          failures = -1;
+          return;
+        }
+        if (failures === -1) failures = 0;
+        if (++failures === 3)
+          msg("bad", "Cannot reach the ground station at <b>" + base + "</b>. Check that <code>python sar.py drone</code> is running on this laptop, and that you chose <b>Allow</b> when Chrome asked about your local network. You can always <a href=\"" + base + "\" target=\"_blank\" rel=\"noopener\">open it on the laptop</a>.");
+      },
+    });
+    live = SARConsole.mount($("console"), a);
+    $("go").hidden = true;
+    $("stop").hidden = false;
+  });
+  $("stop").addEventListener("click", () => { stop(); msg("idle", "Disconnected."); });
+});
+</script>
+</body>
+</html>

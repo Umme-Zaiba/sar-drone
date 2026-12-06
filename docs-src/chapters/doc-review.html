@@ -1,0 +1,58 @@
+<!-- doc-review | Design review & fixes |  -->
+<h1>Design review & fixes</h1>
+<p class="lede">Every issue found in the master document, how serious it is, and where the fix lives in the code. <span class="hi">High</span> = it stops working or is a safety issue. <b class="md">Medium</b> = wrong results. Low = cleanup.</p>
+<h2>Issues and fixes</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Severity</th><th>Document says</th><th>Problem</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td class="hi">High</td><td>Gemini call every 3–4 s on the free tier</td><td>Free tier measured at ~20 Flash requests/day; quota gone in about a minute, then 429 errors</td><td>Local detector on every frame; cloud AI only on new incidents, rate-limited and budget-capped (<code>verifiers.py</code>)</td></tr>
+<tr><td class="hi">High</td><td>Mode A needs internet on the drone</td><td>Disaster areas often have no mobile data; the hotspot LAN works without it</td><td>Laptop inference over the LAN; internet only for optional alerts</td></tr>
+<tr><td class="hi">High</td><td>Mode B client POSTs only the image</td><td>Server can't compute GPS without telemetry; sample server returns fixed coordinates</td><td><code>/snapshot</code> returns the JPEG plus shutter-time telemetry in <code>X-Telemetry</code></td></tr>
+<tr><td class="hi">High</td><td>Wire TELEM2 to pins 8/10 and use it</td><td>On a Pi 3B the good UART belongs to Bluetooth and the serial console is on; MAVLink won't connect</td><td><code>pi_setup.sh</code>: console off, <code>enable_uart=1</code>, <code>dtoverlay=disable-bt</code>, use <code>/dev/serial0</code></td></tr>
+<tr><td class="hi">High</td><td>Python triggers RTL at 10.7 V</td><td>Two computers deciding flight actions can fight each other and the pilot</td><td>Pixhawk owns all failsafes; the Pi only warns</td></tr>
+<tr><td class="hi">High</td><td>DF13 cable with all 6 wires</td><td>DF13 pin 1 is +5 V from the Pixhawk. Joined to the Pi's 5 V rail (powered by the UBEC) it back-feeds between two supplies</td><td>Leave pin 1 unconnected and taped; power the Pi only from the UBEC; share ground</td></tr>
+<tr><td class="md">Medium</td><td>Δx = pixel term + h·tan(roll)</td><td>Wrong sign: banking right points the camera left. Proven by unit test</td><td>Rotation-matrix ray model in <code>geolocation.py</code></td></tr>
+<tr><td class="md">Medium</td><td>Use <code>alt</code> in the formula</td><td>Must be height above ground, not above sea level (~600 m at Davangere)</td><td>Use <code>GLOBAL_POSITION_INT.relative_alt</code></td></tr>
+<tr><td class="md">Medium</td><td>Telemetry arrives every 0.2 s</td><td>ArduPilot only streams what is requested on that port</td><td>Code sends <code>MAV_CMD_SET_MESSAGE_INTERVAL</code> for each message</td></tr>
+<tr><td class="md">Medium</td><td>Save nothing except hits</td><td>A Wi-Fi gap loses frames forever; no history for review or training</td><td>Capped black box on the Pi + capped history on the laptop; hits never deleted</td></tr>
+<tr><td class="md">Medium</td><td>Gemini returns pixel coordinates</td><td>Gemini boxes are normalised 0–1000 and less precise than a detector</td><td>Detector for positions; cloud AI for yes/no and description</td></tr>
+<tr><td class="md">Medium</td><td>Fly with Wi-Fi on the drone</td><td>FlySky FS-i6 and Wi-Fi share 2.4 GHz</td><td>Antenna separation + range test with Wi-Fi on</td></tr>
+<tr><td class="md">Medium</td><td>Same person alerted on every frame</td><td>Alert spam while hovering</td><td>Incidents clustered within 15 m: one incident, many sightings, one alert</td></tr>
+<tr><td>Low</td><td>Hostname <code>sardrone.local</code></td><td>Hostname is <code>sardrone</code>; mDNS adds <code>.local</code></td><td>Set hostname <code>sardrone</code></td></tr>
+<tr><td>Low</td><td><code>iw wlan0 set power_save off</code></td><td>Lost on reboot</td><td>NetworkManager <code>802-11-wireless.powersave 2</code> in the setup script</td></tr>
+<tr><td>Low</td><td><code>pip install --break-system-packages</code></td><td>Can break apt-managed Python packages</td><td>venv with <code>--system-site-packages</code> so apt's picamera2 stays visible</td></tr>
+<tr><td>Low</td><td><code>capture_file</code> 12×/s</td><td>Software JPEG per frame costs CPU on a Pi 3B</td><td>Continuous hardware MJPEG encoder writing into RAM</td></tr>
+<tr><td>Low</td><td>Edit with <code>scp *.py</code></td><td>No versions, no rollback</td><td><code>git pull</code> + <code>systemctl restart</code>; CI on every push</td></tr>
+</tbody></table></div>
+
+<h2>Your DF13 → Dupont splice: good, with one rule</h2>
+<p>A 20 cm strip of 10 female-to-female Dupont wires spliced onto the Pixhawk's 6-pin DF13 TELEM2 plug is a clean way to plug straight onto the Pi's GPIO header. You only need 3 of the 6 DF13 wires (TX, RX, GND). Use 2 more Dupont wires for UBEC 5 V and GND to the Pi.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>DF13 pin</th><th>Signal</th><th>Goes to</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>+5 V (from Pixhawk)</td><td class="hi">Nothing. Cut short and tape it.</td></tr>
+<tr><td>2</td><td>TX (Pixhawk sends)</td><td>Pi pin 10 (GPIO15, RXD)</td></tr>
+<tr><td>3</td><td>RX (Pixhawk receives)</td><td>Pi pin 8 (GPIO14, TXD)</td></tr>
+<tr><td>4, 5</td><td>CTS, RTS</td><td>Nothing (set <code>BRD_SER2_RTSCTS=0</code>)</td></tr>
+<tr><td>6</td><td>GND</td><td>Pi pin 6 (GND)</td></tr>
+<tr><td>UBEC +5 V</td><td>Pi power</td><td>Pi pin 2 or 4</td></tr>
+<tr><td>UBEC GND</td><td>Pi ground</td><td>Pi pin 6 or 14</td></tr>
+</tbody></table></div>
+<h3>Why the Pi serial setup is still needed</h3>
+<p>The cable carries voltages. Linux decides which program reads them. On a Pi 3B, out of the box:</p>
+<ol>
+<li>The full UART (PL011) is wired to Bluetooth. Pins 8/10 get the weaker mini-UART, whose baud rate drifts with the CPU clock. 57600 baud becomes unreliable.</li>
+<li>Linux runs a login console (getty) on that serial port. It reads MAVLink bytes as if someone were typing a username, and writes login prompts back to the Pixhawk.</li>
+<li>The UART may be disabled entirely (<code>enable_uart=0</code>).</li>
+</ol>
+<p><code>edge/deploy/pi_setup.sh</code> fixes all three: <code>raspi-config nonint do_serial_cons 1</code>, <code>do_serial_hw 0</code>, <code>enable_uart=1</code> and <code>dtoverlay=disable-bt</code> in <code>/boot/firmware/config.txt</code>. After a reboot <code>/dev/serial0</code> points to the PL011 on pins 8/10. Try it in the <a href="sim-hardware.html">hardware simulator</a>: same wiring, "Fresh Pi" fails and "Correct build" works.</p>
+
+<h2 id="vscode">"Why we skip VS Code Remote-SSH": right answer, wrong reason</h2>
+<p>The document says the VS Code server would eat 300–500 MB of the Pi's RAM and freeze the camera. It does use a few hundred MB, but only while someone is connected, and nobody is connected during a flight. The real reason to keep it off the Pi is software practice:</p>
+<ul>
+<li><b>Develop on the laptop.</b> Hardware hides behind interfaces (<code>CameraBase</code>, <code>TelemetryBase</code>) with fakes, so almost all code runs and is tested on Windows or macOS.</li>
+<li><b>Configuration, not code edits.</b> <code>.env</code> switches <code>picamera</code> ↔ <code>synthetic</code> and <code>serial:/dev/serial0:57600</code> ↔ <code>sim</code>.</li>
+<li><b>Deploy with Git.</b> <code>git pull</code> on the Pi gives versions and rollbacks.</li>
+<li><b>systemd runs the service</b>, restarts it on crash, and logs to journald.</li>
+</ul>
+<p>Remote-SSH is fine for bench debugging on the Pi 3B (1 GB RAM). Disconnect before flight. Plain <code>ssh</code> + <code>journalctl -u sar-edge -f</code> covers most needs.</p>

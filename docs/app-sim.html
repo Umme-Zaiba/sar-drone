@@ -2,61 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simulation · SAR Drone</title>
-<meta name="description" content="The whole SAR drone software running in your browser: simulated flight, camera, detector, geolocation, AI check, logs, analytics and snapshots.">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/console.css">
-<script src="assets/site.js" defer></script>
-<script src="assets/console.js" defer></script>
-<script src="assets/sim-engine.js" defer></script>
+<title>Moved: Simulation · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#sim">
+<link rel="canonical" href="index.html#sim">
 </head>
-<body data-page="app-sim" data-app="sim">
-<div class="appintro">
-  <h1>Simulation: the whole software, no drone needed</h1>
-  <p>A simulated drone flies a lawnmower survey over three people and one orange tarp (a decoy). Everything after the camera is the same logic as the real ground station: quality gates, colour detector, GPS geolocation, 15&nbsp;m incident grouping, a simulated cloud AI check (₹0.10 per check, ₹2,000 cap) and alerts. Use the <b>Logs</b>, <b>Analytics</b> and <b>Snapshots</b> tabs below; break things with the fault buttons on <b>Overview</b>.</p>
-  <p>How each step works: <a href="guide-architecture.html">software architecture</a> · <a href="guide-images.html">how images reach the laptop</a> · <a href="sim-geolocation.html">geolocation maths</a> · <a href="guide-modes.html">simulation vs drone mode</a>. To run the real Python version on your laptop: <a href="commands.html#sim">command book → simulation</a>.</p>
-  <div class="ctrl" role="group" aria-label="Simulation controls">
-    <span class="lbl">Speed</span>
-    <button type="button" data-speed="1">1×</button>
-    <button type="button" data-speed="4" class="on">4×</button>
-    <button type="button" data-speed="10">10×</button>
-    <span class="lbl">Cloud AI check</span>
-    <button type="button" id="ai" class="on" aria-pressed="true">On</button>
-    <button type="button" id="pause" aria-pressed="false">Pause</button>
-    <button type="button" id="restart">Restart flight</button>
-  </div>
-</div>
-<div class="appconsole"><div id="console"></div></div>
-<script>
-addEventListener("DOMContentLoaded", () => {
-  const sim = SARSim.create();
-  SARConsole.mount(document.getElementById("console"), sim.adapter);
-  const speeds = document.querySelectorAll("[data-speed]");
-  speeds.forEach((b) => b.addEventListener("click", () => {
-    sim.setSpeed(+b.dataset.speed);
-    speeds.forEach((x) => x.classList.toggle("on", x === b));
-  }));
-  const ai = document.getElementById("ai");
-  ai.addEventListener("click", () => {
-    const on = ai.getAttribute("aria-pressed") !== "true";
-    sim.setAI(on);
-    ai.setAttribute("aria-pressed", on);
-    ai.classList.toggle("on", on);
-    ai.textContent = on ? "On" : "Off";
-  });
-  const pause = document.getElementById("pause");
-  pause.addEventListener("click", () => {
-    const p = pause.getAttribute("aria-pressed") !== "true";
-    sim.pause(p);
-    pause.setAttribute("aria-pressed", p);
-    pause.classList.toggle("on", p);
-    pause.textContent = p ? "Resume" : "Pause";
-  });
-  document.getElementById("restart").addEventListener("click", sim.restart);
-});
-</script>
-</body>
+<body><p>This page moved: <a href="index.html#sim">Simulation</a>.</p></body>
 </html>

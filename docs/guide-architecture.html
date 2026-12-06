@@ -2,94 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Software architecture · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
+<title>Moved: Software architecture · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#guide-architecture">
+<link rel="canonical" href="index.html#guide-architecture">
 </head>
-<body data-page="guide-architecture">
-<main class="content">
-<h1>Software architecture</h1>
-<p class="lede">Two Python programs connected by HTTP: <code>sar_edge</code> on the Pi and <code>sar_ground</code> on the laptop. Each has one web server and a few background threads. Hardware sits behind small interfaces so the same code runs with real or simulated parts.</p>
-
-<h2>Component diagram</h2>
-<div class="bd-row" style="grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr)">
- <div>
-  <div class="blk drone"><b>sar_edge (Raspberry Pi, port 5000)</b><small>edge/sar_edge/</small></div>
-  <div class="blk" style="margin-top:8px"><b>telemetry.py</b>MavlinkTelemetry thread: reads MAVLink, keeps 3 s of samples. <small>Real: serial:/dev/serial0 · Sim: udpin from sim_pixhawk.py</small></div>
-  <div class="blk" style="margin-top:8px"><b>camera.py</b>Camera thread: newest JPEG in RAM. <small>picamera · opencv · synthetic</small></div>
-  <div class="blk" style="margin-top:8px"><b>recorder.py</b>Black-box thread: 1 frame/s to SD card, capped.</div>
-  <div class="blk" style="margin-top:8px"><b>server.py</b>FastAPI: /stream.mjpg, /snapshot, /telemetry, /health, /sim/faults</div>
- </div>
- <div class="arrow">HTTP over Wi-Fi<br>GET /snapshot<br>2× per second</div>
- <div>
-  <div class="blk laptop"><b>sar_ground (laptop, port 8000)</b><small>ground/sar_ground/</small></div>
-  <div class="blk" style="margin-top:8px"><b>worker.py</b>Worker thread: poll, quality gates, detect, geolocate, cluster, store, alert.</div>
-  <div class="blk" style="margin-top:8px"><b>detectors.py · verifiers.py</b>Local detector on every frame; optional cloud AI on new incidents with a ₹ budget.</div>
-  <div class="blk" style="margin-top:8px"><b>geolocation.py</b>Pixel → GPS (pure functions, unit-tested).</div>
-  <div class="blk" style="margin-top:8px"><b>storage.py · alerts.py</b>SQLite + folders; Supabase mirror and Telegram in background threads.</div>
-  <div class="blk" style="margin-top:8px"><b>app.py + static/</b>FastAPI: dashboard, /history, /api/*</div>
- </div>
-</div>
-
-<h2>Processes and threads</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Where</th><th>Thread</th><th>Loop</th><th>If it fails</th></tr></thead>
-<tbody>
-<tr><td>Pi</td><td>uvicorn (main)</td><td>Serves HTTP requests</td><td>systemd restarts the whole service in 3 s</td></tr>
-<tr><td>Pi</td><td>mavlink</td><td>Blocking read of MAVLink messages; reconnects every 2 s on error</td><td>Telemetry goes stale; laptop stops placing pins</td></tr>
-<tr><td>Pi</td><td>camera</td><td>Encoder pushes each JPEG into the RAM slot</td><td>Frame age grows; <code>/health</code> shows it</td></tr>
-<tr><td>Pi</td><td>recorder</td><td>Every 1 s writes JPEG + JSON atomically</td><td>Write errors logged; stream unaffected</td></tr>
-<tr><td>Pi (sim)</td><td>sim-pixhawk</td><td>10 Hz flight model, sends MAVLink to UDP 14560</td><td>Only in simulation</td></tr>
-<tr><td>Laptop</td><td>uvicorn (main)</td><td>Dashboard + API</td><td>Restart <code>sar.py</code></td></tr>
-<tr><td>Laptop</td><td>worker</td><td>2 Hz: snapshot → detect → store</td><td>Any exception is caught; "link: down" shown; loop continues</td></tr>
-<tr><td>Laptop</td><td>supabase, telegram</td><td>Queue consumers</td><td>Logged; local copy is the truth</td></tr>
-</tbody></table></div>
-
-<h2>Data contracts</h2>
-<h3>Telemetry (JSON, from <code>X-Telemetry</code> and <code>/telemetry</code>)</h3>
-<pre><code>{
-  "ts": 1796561611.45,      // Pi clock, seconds, when this sample arrived
-  "lat": 14.4651, "lon": 75.9218,   // degrees
-  "alt_rel_m": 30.0,        // metres above take-off point
-  "roll": 0.01, "pitch": -0.05, "yaw": 3.14,   // radians
-  "battery_v": 11.92, "battery_pct": 71,
-  "mode": "AUTO", "armed": true, "gps_fix": 3, "satellites": 12,
-  "source": "mavlink"
-}</code></pre>
-<h3>Database tables (SQLite, <code>ground/data/sar.db</code>)</h3>
-<div class="tbl"><table>
-<thead><tr><th>Table</th><th>One row per</th><th>Key columns</th></tr></thead>
-<tbody>
-<tr><td>flights</td><td>run of the ground station</td><td>id, started_at</td></tr>
-<tr><td>frames</td><td>stored image (history or hit)</td><td>flight_id, frame_ts, kind, lat, lon, alt_rel_m, battery_v, image_path, telemetry_json</td></tr>
-<tr><td>incidents</td><td>person on the ground</td><td>lat, lon (averaged), hits, best_confidence, best_image, verified, status</td></tr>
-<tr><td>detections</td><td>single sighting</td><td>incident_id, frame_ts, lat, lon, confidence, source</td></tr>
-</tbody></table></div>
-
-<h2>Configuration, not code changes</h2>
-<p>Each program reads environment variables, optionally from a <code>.env</code> file in its folder. <code>sar.py</code> sets the right ones for each mode.</p>
-<div class="tbl"><table>
-<thead><tr><th>Setting</th><th>Simulation</th><th>Drone</th></tr></thead>
-<tbody>
-<tr><td><code>SAR_CAMERA</code> (edge)</td><td>synthetic</td><td>picamera</td></tr>
-<tr><td><code>SAR_MAVLINK</code> (edge)</td><td>sim</td><td>serial:/dev/serial0:57600</td></tr>
-<tr><td><code>SAR_EDGE_URL</code> (ground)</td><td>http://127.0.0.1:5000</td><td>http://sardrone.local:5000</td></tr>
-<tr><td><code>SAR_MODE</code> (ground)</td><td>simulation</td><td>drone</td></tr>
-</tbody></table></div>
-
-<h2>Design decisions and why</h2>
-<ul>
-<li><b>Pull, not push.</b> The laptop asks the Pi for frames. If the laptop is slow or offline, the Pi does no extra work and builds no queue.</li>
-<li><b>Telemetry travels with the frame.</b> The Pi picks the telemetry sample closest to the photo's capture time, so network delay can't shift the GPS pin.</li>
-<li><b>Hardware behind interfaces.</b> <code>CameraBase</code> and <code>TelemetryBase</code> have real and fake versions, so 95% of the code runs and is tested on Windows/macOS.</li>
-<li><b>Simulation uses the real protocol.</b> The simulated Pixhawk sends MAVLink bytes, so the telemetry parser that runs on the drone is the one you test today.</li>
-<li><b>Local first.</b> SQLite and folders always; cloud services are optional copies fed by background queues.</li>
-<li><b>No flight authority.</b> Nothing in this code sends a mode change, arm or RTL command.</li>
-</ul>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#guide-architecture">Software architecture</a>.</p></body>
 </html>
