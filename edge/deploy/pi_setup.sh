@@ -31,8 +31,10 @@ sudo mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=100M\n' | sudo tee /etc/systemd/journald.conf.d/size.conf
 
 echo "== 6. Service =="
-[ -f edge/.env ] || cp edge/.env.pi.example edge/.env
-sudo cp edge/deploy/sar-edge.service /etc/systemd/system/
+# The templates say /home/pi and User=pi: rewrite them for whoever runs this script.
+[ -f edge/.env ] || sed "s#/home/pi#$HOME#g" edge/.env.pi.example > edge/.env
+sed "s#/home/pi#$HOME#g; s#^User=pi#User=$USER#" edge/deploy/sar-edge.service \
+  | sudo tee /etc/systemd/system/sar-edge.service > /dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable sar-edge
 

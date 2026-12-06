@@ -1,0 +1,81 @@
+<!-- guide-images | How images reach the laptop |  -->
+<h1>How images from the drone are logged on the laptop</h1>
+<p class="lede">A photo exists in three places: a single slot in the Pi's RAM, a capped black box on the Pi's SD card, and files plus database rows on the laptop. Here is the exact path, with the request, the files and the rows.</p>
+
+<h2>The path at a glance</h2>
+<div class="bd-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+ <div class="blk drone"><b>1. Sensor → RAM</b>picamera2 encodes JPEG; <code>Frame(jpeg, ts, id)</code> replaces the previous one</div>
+ <div class="blk drone"><b>2. Black box</b>1 per second → <code>/home/pi/blackbox/flight_…/&lt;ms&gt;.jpg + .json</code></div>
+ <div class="blk"><b>3. HTTP</b><code>GET /snapshot</code> → JPEG body + <code>X-Telemetry</code> header</div>
+ <div class="blk laptop"><b>4. History</b>every 2 s → <code>data/flights/&lt;flight&gt;/history/</code> + <code>frames</code> row</div>
+ <div class="blk laptop"><b>5. Hit</b>detection → <code>…/hits/</code> + <code>frames</code>, <code>incidents</code>, <code>detections</code> rows</div>
+ <div class="blk laptop"><b>6. Shown</b>dashboard loads <code>/media/flights/…jpg</code></div>
+</div>
+
+<h2>Step 1: on the Pi, in RAM</h2>
+<p>The camera thread receives each encoded JPEG (~30–60 KB at 640×480) and stores it with its capture time. Only the newest frame is kept; Python frees the old one. Nothing is written to disk here.</p>
+<pre><code># edge/sar_edge/camera.py
+def _set(self, jpeg, ts):
+    with self._cond:                     # lock: readers never see half a frame
+        self._next_id += 1
+        self._frame = Frame(jpeg, ts, self._next_id)
+        self._cond.notify_all()          # wakes the video stream</code></pre>
+
+<h2>Step 2: on the Pi, the black box</h2>
+<p>While armed, once per second, the recorder writes the newest frame and its telemetry to the SD card, atomically (temp file, then rename), and deletes the oldest files past 2 GB. This is your replay if Wi-Fi drops.</p>
+<pre><code>/home/pi/blackbox/flight_20261211_101502/
+    1796561611450.jpg
+    1796561611450.json     {"lat":14.4651,"lon":75.9218,"alt_rel_m":30.0,...}</code></pre>
+
+<h2>Step 3: over Wi-Fi</h2>
+<p>The laptop's worker sends <code>GET /snapshot</code> twice a second. The Pi answers with the newest JPEG and the telemetry sample closest to that JPEG's capture time.</p>
+<pre><code># ground/sar_ground/worker.py
+r = session.get(f"{edge_url}/snapshot", timeout=2.0)
+jpeg = r.content                                  # the image bytes
+tel = json.loads(r.headers["X-Telemetry"])       # where the drone was at the shutter
+frame_ts = float(r.headers["X-Frame-Ts"])</code></pre>
+
+<h2>Step 4: on the laptop, history</h2>
+<p>Every 2 seconds (setting <code>SAR_HISTORY_EVERY_S</code>) one frame is saved as the flight's timeline, even when nobody is in it.</p>
+<pre><code>ground/data/
+  sar.db
+  flights/
+    F20261211-101500/
+      history/1796561611450.jpg
+      hits/1796561633120.jpg</code></pre>
+<pre><code>INSERT INTO frames(flight_id, frame_ts, kind, lat, lon, alt_rel_m, yaw, battery_v, image_path, telemetry_json)
+VALUES ('F20261211-101500', 1796561611.45, 'history', 14.4651, 75.9218, 30.0, 3.14, 11.92,
+        'flights/F20261211-101500/history/1796561611450.jpg', '{...}');</code></pre>
+<p>The history folder is capped (<code>SAR_HISTORY_MAX_MB</code>, default 5 GB). When full, the oldest history images are deleted and their rows keep the telemetry with <code>image_path = NULL</code>.</p>
+
+<h2>Step 5: on the laptop, a hit</h2>
+<p>If the detector finds a person, the frame is also saved under <code>hits/</code> (never auto-deleted), and the sighting is matched to an incident:</p>
+<pre><code>-- first sighting of this person
+INSERT INTO incidents(flight_id, first_seen, last_seen, lat, lon, hits, best_confidence, best_image, ...)
+VALUES ('F20261211-101500', 1796561633.12, 1796561633.12, 14.465138, 75.921804, 1, 0.79, 'flights/.../hits/1796561633120.jpg', ...);
+INSERT INTO detections(incident_id, frame_ts, lat, lon, confidence, source, label, image_path) VALUES (1, ...);
+
+-- the same person seen again within 15 m: update, don't duplicate
+UPDATE incidents SET hits = 2, lat = &lt;average&gt;, lon = &lt;average&gt;, last_seen = ... WHERE id = 1;</code></pre>
+
+<h2>Step 6: seeing it</h2>
+<ul>
+<li><b>Live dashboard</b> (<code>http://127.0.0.1:8000</code>): incidents list with the best photo, pins on the map, Confirm / Dismiss / Rescued.</li>
+<li><b>Flight history</b> (<code>/history</code>): every stored frame of any flight, with time, GPS, altitude and battery.</li>
+<li><b>Files</b>: open <code>ground\data\flights</code> in File Explorer.</li>
+<li><b>Database</b>: query <code>sar.db</code> with Python or DB Browser for SQLite (commands in the <a href="commands.html#data">command book</a>).</li>
+</ul>
+
+<h2>Live video is a separate path</h2>
+<p>The live view in the dashboard is an <code>&lt;img&gt;</code> tag pointing at the Pi's <code>/stream.mjpg</code>. The browser keeps one HTTP connection open and the Pi pushes each new JPEG down it. It is for human eyes only and is not stored; storage comes from the snapshot path above.</p>
+
+<h2>Sizes to expect</h2>
+<div class="tbl"><table>
+<thead><tr><th>What</th><th>Rate</th><th>Per 30-minute flight</th></tr></thead>
+<tbody>
+<tr><td>Pi black box</td><td>1 frame/s × ~40 KB</td><td>~70 MB</td></tr>
+<tr><td>Laptop history</td><td>1 frame/2 s × ~40 KB</td><td>~35 MB</td></tr>
+<tr><td>Laptop hits</td><td>only frames with people</td><td>a few MB</td></tr>
+<tr><td>SQLite rows</td><td>~1 per stored frame</td><td>under 1 MB</td></tr>
+</tbody></table></div>
+<p>Watch it happen live: the <a href="app-sim.html">Simulation page</a> logs each frame, gate, detection, file and alert as the simulated drone flies.</p>

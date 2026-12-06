@@ -2,78 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Storage & flight history · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
+<title>Moved: Storage &amp; flight history · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#doc-storage">
+<link rel="canonical" href="index.html#doc-storage">
 </head>
-<body data-page="doc-storage">
-<main class="content">
-<h1>Storage & flight history</h1>
-<p class="lede">The document saves only confirmed hits. That keeps the SD card empty but throws the flight away: if Wi-Fi drops for 20 seconds, nobody ever sees those frames. We use tiers, each with a size cap, and the laptop's local disk is the source of truth.</p>
-<h2>The tiers</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Tier</th><th>Where</th><th>What</th><th>Retention</th><th>Why</th></tr></thead>
-<tbody>
-<tr><td><b>Live buffer</b></td><td>Pi RAM</td><td>Newest JPEG only</td><td>Overwritten ~10×/s</td><td>Streaming and snapshots</td></tr>
-<tr><td><b>Black box</b></td><td>Pi SD card <code>~/blackbox</code></td><td>1 frame/s + telemetry JSON, only while armed</td><td>Ring buffer, <code>SAR_RECORD_MAX_MB</code> cap, oldest deleted first</td><td>Replay a Wi-Fi gap; atomic writes survive power cuts</td></tr>
-<tr><td><b>Flight history</b></td><td>Laptop <code>data/flights/&lt;id&gt;/history</code> + SQLite</td><td>1 frame every 2 s + telemetry</td><td>Capped at 5 GB (<code>SAR_HISTORY_MAX_MB</code>)</td><td>Flight timeline; training data for a better detector</td></tr>
-<tr><td><b>Hits</b></td><td>Laptop <code>data/flights/&lt;id&gt;/hits</code> + SQLite</td><td>Every frame with a detection, every incident and sighting</td><td>Never auto-deleted</td><td>Evidence and rescue record</td></tr>
-<tr><td><b>Cloud mirror</b> (optional)</td><td>Supabase Postgres + Storage bucket</td><td>Incidents + best image</td><td>Free plan: 500 MB DB, 1 GB files; pauses after ~1 week idle</td><td>Share with a team; never the source of truth</td></tr>
-</tbody></table></div>
-
-<h2>Database tables</h2>
-<p>One SQLite file, <code>data/sar.db</code> (inside <code>SAR_DATA_DIR</code>), created by <code>ground/sar_ground/storage.py</code>. Open it with any SQLite viewer (for example DB Browser for SQLite).</p>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Table</th><th>One row per</th><th>Key columns</th></tr></thead>
-<tbody>
-<tr><td><code>flights</code></td><td>Ground-station run connected to a drone</td><td>id, started_at, edge_url</td></tr>
-<tr><td><code>frames</code></td><td>Saved image (history or hit)</td><td>flight_id, frame_ts, kind (history / hit), image_path, lat, lon, alt_rel_m, yaw, battery_v, telemetry_json</td></tr>
-<tr><td><code>incidents</code></td><td>Person found (clustered within 15 m)</td><td>lat, lon, hits, best_confidence, best_image, verified, description, status (new / confirmed / dismissed / rescued)</td></tr>
-<tr><td><code>detections</code></td><td>Sighting inside a frame</td><td>incident_id, frame_ts, lat, lon, confidence, source, label, image_path</td></tr>
-</tbody></table></div>
-
-<h2>How much space?</h2>
-<div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
- <label>JPEG size (KB)<input id="sKb" type="number" min="5" value="40"></label>
- <label>Minutes flown per day<input id="sMin" type="number" min="1" value="30"></label>
- <label>Black box frames/s<input id="sBb" type="number" min="0" step="0.5" value="1"></label>
- <label>Laptop history: 1 frame every (s)<input id="sHist" type="number" min="0.5" step="0.5" value="2"></label>
-</div><div class="readout" id="sOut" style="margin-top:12px"></div></div>
-<script>
-{
-const $ = id => document.getElementById(id);
-const calc = () => {
-  const kb = +$('sKb').value, min = +$('sMin').value, bb = +$('sBb').value, h = +$('sHist').value;
-  const bbMb = kb * bb * 60 * min / 1024, hMb = h > 0 ? kb * (60 / h) * min / 1024 : 0;
-  $('sOut').innerHTML = [['Pi black box per day', bbMb.toFixed(0) + ' MB'], ['Days until a 2 GB cap rolls over', bbMb ? (2048 / bbMb).toFixed(1) : '–'],
-    ['Laptop history per day', hMb.toFixed(0) + ' MB'], ['Days until the 5 GB cap', hMb ? (5000 / hMb).toFixed(0) : '–']]
-    .map(([k, v]) => `<div><b>${k}</b><span>${v}</span></div>`).join('');
-};
-for (const id of ['sKb', 'sMin', 'sBb', 'sHist']) $(id).addEventListener('input', calc);
-calc();
-}
-</script>
-
-<h2>SD card wear is not the real risk</h2>
-<p>40 KB per second is tiny for a Class 10 card. The real risks are corruption when the battery is unplugged mid-write and a card that fills up. The code writes to a temporary file and then renames it (a rename is atomic on Linux, Windows and macOS), deletes the oldest files past the cap, and the setup script limits system logs to 100 MB.</p>
-
-<h2>Local or Supabase?</h2>
-<p>Start local. SQLite needs no account, works offline in a field, and the whole database is one file you can copy. Turn on Supabase when a second person needs to see incidents from another network:</p>
-<ol>
-<li>Create a free project at supabase.com.</li>
-<li>Run <code>ground/supabase/schema.sql</code> in its SQL editor.</li>
-<li>Create a private storage bucket named <code>sar-images</code>.</li>
-<li>Put <code>SUPABASE_URL</code> and <code>SUPABASE_KEY</code> in <code>ground/.env</code>: on the laptop only, never on the Pi, never in Git.</li>
-</ol>
-<p>Uploads run in a background thread, so a dead connection never slows detection.</p>
-
-<h2>Getting the black box off the Pi</h2>
-<pre><code>scp -r pi@sardrone.local:/home/pi/blackbox .\blackbox_from_pi</code></pre>
-<p>The flight history page on the dashboard (<code>http://127.0.0.1:8000/history</code>) shows every flight and its frames.</p>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#doc-storage">Storage &amp; flight history</a>.</p></body>
 </html>

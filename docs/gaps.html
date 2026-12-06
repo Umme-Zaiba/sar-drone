@@ -2,57 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Known gaps & risks · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
+<title>Moved: Known gaps &amp; risks · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#gaps">
+<link rel="canonical" href="index.html#gaps">
 </head>
-<body data-page="gaps">
-<main class="content">
-<h1>Known gaps & risks</h1>
-<p class="lede">What is not done, not tested, or only an assumption. Ordered by how much each could hurt the demo. Nothing here blocks the simulation; most items need the real hardware to close.</p>
-<h2>Not tested yet</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Gap</th><th>Risk</th><th>How to close it</th></tr></thead>
-<tbody>
-<tr><td>Never run on a real Raspberry Pi 3B</td><td class="hi">High</td><td>Run <code>pi_setup.sh</code>, then the bench checks in the <a href="commands.html#pi">command book</a>. Watch CPU with <code>htop</code> and <code>vcgencmd get_throttled</code></td></tr>
-<tr><td>Never connected to the real Pixhawk</td><td class="hi">High</td><td>Heartbeat test on the bench; confirm <code>/telemetry</code> updates at ~10 Hz</td></tr>
-<tr><td>picamera2 hardware MJPEG speed on a Pi 3B</td><td class="md">Medium</td><td>Measure fps and CPU at 640×480; drop to 8 fps or lower JPEG quality if needed</td></tr>
-<tr><td>SITL mode (<code>sar.py sitl</code>) not run here</td><td class="md">Medium</td><td>Follow the <a href="commands.html#sitl">SITL steps</a> once on Windows</td></tr>
-<tr><td>Windows run by hand</td><td class="md">Medium</td><td>CI runs the tests on Windows; still run <code>python sar.py sim</code> once on the laptop</td></tr>
-<tr><td>Cloud AI, Telegram, Supabase with real keys</td><td class="md">Medium</td><td>Code paths are unit-tested without network. Try each with a key; watch <code>/api/state</code> "ai.status"</td></tr>
-</tbody></table></div>
-
-<h2>Accuracy limits</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Gap</th><th>Risk</th><th>How to close it</th></tr></thead>
-<tbody>
-<tr><td>Detection of real people from 20–30 m</td><td class="hi">High</td><td>The colour detector only finds orange/high-vis. Stock YOLO is trained on eye-level photos and misses small top-down people. Fly a test, save history frames, fine-tune YOLO on VisDrone + your own frames</td></tr>
-<tr><td>Flat-ground assumption</td><td class="md">Medium</td><td>Fine on a field; wrong on slopes or rooftops. Later: use a terrain model</td></tr>
-<tr><td>Camera mounting angle</td><td class="md">Medium</td><td>Calibrate: hover over a marker, compare pin vs truth, set <code>SAR_CAM_ROTATION_DEG</code></td></tr>
-<tr><td>Camera-to-telemetry time sync</td><td class="md">Medium</td><td>Frame time is when the JPEG reached RAM, not the exact shutter. At 4 m/s, 100 ms = 0.4 m. Acceptable for now</td></tr>
-<tr><td>GPS accuracy</td><td>Low</td><td>2–5 m typical. Expect pins within 5–10 m in real flights</td></tr>
-</tbody></table></div>
-
-<h2>Missing features</h2>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Gap</th><th>Risk</th><th>How to close it</th></tr></thead>
-<tbody>
-<tr><td>No login on the Pi or the dashboard</td><td class="md">Medium</td><td>Fine on a private hotspot. Before any shared network: add a token header or use Tailscale</td></tr>
-<tr><td>Map tiles need internet</td><td class="md">Medium</td><td>Without internet the map is blank but pins and coordinates still show. Later: cache tiles for the demo area</td></tr>
-<tr><td>Pi clock with no internet</td><td class="md">Medium</td><td>The Pi has no battery clock. Without internet its time can be wrong, which only affects file names and black-box timestamps (pairing uses the Pi's own clock, so geolocation is fine). Connect the hotspot to mobile data once before flight, or add GPS time sync later</td></tr>
-<tr><td>Black-box replay tool</td><td>Low</td><td>Files are saved; a viewer to replay them on the laptop is not built yet</td></tr>
-</tbody></table></div>
-
-<h2>Decisions you still need to make</h2>
-<ul>
-<li>Which cloud AI provider, if any. Recommendation and costs on <a href="guide-ai.html">Choosing the AI</a>.</li>
-<li>Whether the repository stays private. Render can deploy it either way once its GitHub app has access.</li>
-<li>Drone registration and the flight site: see <a href="doc-safety.html">India rules</a>.</li>
-</ul>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#gaps">Known gaps &amp; risks</a>.</p></body>
 </html>

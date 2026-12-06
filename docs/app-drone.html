@@ -2,76 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drone · SAR Drone</title>
-<meta name="description" content="Connect the real SAR drone: wiring, Pi setup, Pixhawk parameters, laptop setup, then watch the live ground station here.">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/console.css">
-<script src="assets/site.js" defer></script>
-<script src="assets/console.js" defer></script>
+<title>Moved: Live drone · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=drone.html">
+<link rel="canonical" href="drone.html">
 </head>
-<body data-page="app-drone" data-app="drone">
-<div class="appintro">
-  <h1>Drone: the software connected to real hardware</h1>
-  <p>Do these steps once, in order. Each step links to the full instructions in the docs. After step 5 the ground station runs on your laptop; step 6 shows its live logs, analytics and snapshots on this page.</p>
-  <ol class="hwsteps">
-    <li><b><i class="n">1</i>Wire the Pi to the Pixhawk</b><span>DF13 → Dupont splice on TELEM2, UBEC for the Pi's power, common ground.</span><a href="guide-connection.html">Connection guide →</a></li>
-    <li><b><i class="n">2</i>Set up the Raspberry Pi</b><span>Turn on the serial port, install the edge software, start it as a service.</span><a href="commands.html#pi">Command book → Pi →</a></li>
-    <li><b><i class="n">3</i>Set the Pixhawk parameters</b><span>TELEM2 at 57600 baud, MAVLink 2, failsafes (battery, RC loss, geofence).</span><a href="doc-safety.html">Safety &amp; parameters →</a></li>
-    <li><b><i class="n">4</i>Set up the laptop</b><span>Python, the repo, the virtual environment, your <code>.env</code> (AI key, Telegram).</span><a href="commands.html#setup">Command book → setup →</a></li>
-    <li><b><i class="n">5</i>Start the ground station</b><span>Run <code>python sar.py drone</code>. It checks the Pi, then opens the dashboard on port 8000.</span><a href="commands.html#drone">Command book → drone →</a></li>
-    <li><b><i class="n">6</i>Connect this page</b><span>Below. Read-only: confirming incidents stays on the laptop's own dashboard.</span><a href="doc-safety.html">Pre-flight checklist →</a></li>
-  </ol>
-  <div class="ctrl" role="group" aria-label="Connect to the ground station">
-    <label class="lbl" for="url">Ground station address</label>
-    <input type="url" id="url" value="http://127.0.0.1:8000" spellcheck="false">
-    <button type="button" id="go">Connect</button>
-    <button type="button" id="stop" hidden>Disconnect</button>
-    <a class="lbl" id="open" href="http://127.0.0.1:8000" target="_blank" rel="noopener">Open the full dashboard ↗</a>
-  </div>
-  <div class="connmsg idle" id="msg">Not connected. Start the ground station (step 5), then press <b>Connect</b>. Chrome may ask to allow this site to reach devices on your local network: choose <b>Allow</b>.</div>
-</div>
-<div class="appconsole"><div id="console"></div></div>
-<script>
-addEventListener("DOMContentLoaded", () => {
-  const $ = (id) => document.getElementById(id);
-  let live = null, failures = 0;
-  const msg = (cls, html) => { $("msg").className = "connmsg " + cls; $("msg").innerHTML = html; };
-  function stop() {
-    live?.stop();
-    live = null;
-    $("console").replaceChildren();
-    $("console").className = "";
-    $("go").hidden = false;
-    $("stop").hidden = true;
-  }
-  $("go").addEventListener("click", () => {
-    stop();
-    const base = $("url").value.trim().replace(/\/$/, "");
-    $("open").href = base;
-    failures = 0;
-    msg("idle", "Connecting to " + base + " …");
-    const a = SARConsole.groundAdapter(base, {
-      title: "SAR Ground Station (live)",
-      readOnly: true,
-      onStatus(err) {
-        if (!err) {
-          failures = 0;
-          msg("ok", "Connected to <b>" + base + "</b>. If the camera view stays blank, use the full dashboard: browsers block the Pi's plain-http video inside an https page.");
-          return;
-        }
-        if (++failures === 3)
-          msg("bad", "Cannot reach <b>" + base + "</b>. Check that <code>python sar.py drone</code> (or <code>sim</code>) is running, that you allowed local-network access when Chrome asked, and that no ad-blocker blocks localhost. You can always use the <a href=\"" + base + "\" target=\"_blank\" rel=\"noopener\">full dashboard</a> directly.");
-      },
-    });
-    live = SARConsole.mount($("console"), a);
-    $("go").hidden = true;
-    $("stop").hidden = false;
-  });
-  $("stop").addEventListener("click", () => { stop(); msg("idle", "Disconnected."); });
-});
-</script>
-</body>
+<body><p>This page moved: <a href="drone.html">Live drone</a>.</p></body>
 </html>

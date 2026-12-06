@@ -1,0 +1,42 @@
+<!-- guide-next | What to do next |  -->
+<h1>What to do next</h1>
+<p class="lede">Keep developing on this Mac, push to GitHub, and clone on the Windows 11 laptop to run and demo. The code is tested on Windows, macOS and Linux by GitHub Actions on every push.</p>
+
+<h2>Why the Mac for development</h2>
+<ul>
+<li>It already has the repo, the Python environment and this Claude session; changes made here are tested and pushed in one step.</li>
+<li>The Windows laptop is the field machine. Cloning there proves the setup instructions work, which is exactly what the team will need on demo day.</li>
+<li>Nothing in the code is OS-specific: paths use <code>pathlib</code>, the launcher uses the current Python, and no shell scripts are needed on the laptop.</li>
+</ul>
+
+<h2>Order of work</h2>
+<ol class="steps">
+<li><b class="t">Windows: clone and run the simulation</b>Follow <a href="commands.html#setup">Command book · one-time setup</a>, then <code>python sar.py sim</code>. Inject each fault and watch the dashboard.</li>
+<li><b class="t">Windows: SITL</b>Install WSL2 + ArduPilot SITL, run <code>python sar.py sitl</code>, fly an AUTO survey from QGroundControl.</li>
+<li><b class="t">Try YOLO</b><code>pip install ultralytics</code>, <code>SAR_DETECTOR=yolo</code>, and feed a downloaded drone video with <code>SAR_CAMERA=opencv</code>.</li>
+<li><b class="t">Pi arrives</b>Flash Raspberry Pi OS Lite 64-bit, run <code>pi_setup.sh</code>, check the camera and the MAVLink heartbeat.</li>
+<li><b class="t">Bench integration (props off)</b><code>python sar.py drone</code> on the laptop; carry the drone over a person; compare the pin with the real spot.</li>
+<li><b class="t">Flight tests</b>Hover, failsafe tests, then a 20–30 m search. Copy the black box afterwards.</li>
+</ol>
+
+<h2>First commands on the Windows laptop</h2>
+<pre><code>winget install -e --id Python.Python.3.12
+winget install -e --id Git.Git
+winget install -e --id GitHub.cli
+gh auth login
+gh repo clone Umme-Zaiba/sar-drone
+cd sar-drone
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python -m pytest -q tests
+python sar.py sim</code></pre>
+<p>The repository is public, so <code>git clone</code> works without logging in. To push changes, sign in with <code>gh auth login</code> as an account with write access.</p>
+
+<h2>Daily loop</h2>
+<pre><code>git pull                 # get the latest from GitHub
+python sar.py sim        # run
+python -m pytest -q tests
+git add -A
+git commit -m "feat: describe the change"
+git push</code></pre>

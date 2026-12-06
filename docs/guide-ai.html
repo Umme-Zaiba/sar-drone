@@ -2,81 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Choosing the AI (≤ ₹2,000) · SAR Drone Docs</title>
-<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
-<link rel="stylesheet" href="assets/site.css">
-<script src="assets/terms.js" defer></script>
-<script src="assets/site.js" defer></script>
+<title>Moved: Choosing the AI (≤ ₹2,000) · SAR Drone</title>
+<meta http-equiv="refresh" content="0; url=index.html#guide-ai">
+<link rel="canonical" href="index.html#guide-ai">
 </head>
-<body data-page="guide-ai">
-<main class="content">
-<h1>Choosing the AI within ₹2,000</h1>
-<p class="lede">Grok has no free API tier. You don't need it: a free local detector looks at every frame, and a paid cloud model only double-checks new sightings. With a Flash-Lite Gemini model that costs paise per check, and the code enforces a hard ₹2,000 monthly cap whichever provider you choose.</p>
-
-<h2>The two-stage design</h2>
-<div class="bd-row" style="grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr) 100px minmax(0,1fr)">
- <div class="blk laptop"><b>Stage 1: local detector</b>Every analysed frame (2/s). Free, offline. <code>SAR_DETECTOR=color</code> or <code>yolo</code>.</div>
- <div class="arrow">only new<br>incidents</div>
- <div class="blk cloud"><b>Stage 2: cloud model</b>"Is this a person who needs help?" JSON answer + description. <code>SAR_VERIFIER=gemini|grok|groq|openai</code></div>
- <div class="arrow">guards</div>
- <div class="blk"><b>Rate limiter + budget guard</b>Max per minute, per day, and ₹ per month. Over the limit = skipped, never an error.</div>
-</div>
-
-<h2>Options compared</h2>
-<p>Prices are from third-party trackers and Google's pricing page snapshots in December 2026, and change often. Check the provider's console before paying.</p>
-<div class="tbl"><table class="stack">
-<thead><tr><th>Option</th><th>Free?</th><th>Listed price (USD per million tokens)</th><th>Fit for us</th></tr></thead>
-<tbody>
-<tr><td><b>Local: colour detector</b></td><td class="good">Free</td><td>None</td><td>Great for high-vis clothing and for testing; misses people in dull clothes.</td></tr>
-<tr><td><b>Local: Ultralytics YOLO (person)</b></td><td class="good">Free</td><td>None (AGPL-3.0 licence)</td><td>Main detector. Needs testing on top-down views; fine-tune on aerial data for best results.</td></tr>
-<tr><td><b>Gemini Flash-Lite (paid tier)</b></td><td class="md">Free tier ~20 req/day on Flash (reports); paid is cheap</td><td>Input ~$0.25–0.30, output ~$1.50–2.50</td><td class="good">Recommended verifier. Pay-as-you-go via Google Cloud billing.</td></tr>
-<tr><td><b>xAI Grok</b></td><td class="hi">No free API tier</td><td>e.g. Grok 4.3 $1.25 / $2.50; Grok 4.7 $2 / $6</td><td>Works (supported in code) but several times the cost per check; prepaid credits.</td></tr>
-<tr><td><b>Groq</b> (different company)</td><td class="good">Free tier</td><td>Free tier limits</td><td>Recent reports say its vision model was removed from the free plan; check before relying on it.</td></tr>
-</tbody></table></div>
-
-<h2>What a check costs</h2>
-<p>Assumptions: one 640×480 JPEG plus a short prompt in, ~100 tokens out, $1 ≈ ₹90 (check today's rate), plus possible 18% GST on foreign online services.</p>
-<div class="panel">
- <div class="ctl"><label for="cIn">Input tokens</label><input type="range" id="cIn" min="200" max="2500" step="50" value="400"><output id="cInO"></output></div>
- <div class="ctl"><label for="cOut">Output tokens</label><input type="range" id="cOut" min="30" max="400" step="10" value="100"><output id="cOutO"></output></div>
- <div class="ctl"><label for="cChecks">Checks / month</label><input type="range" id="cChecks" min="100" max="20000" step="100" value="2000"><output id="cChecksO"></output></div>
- <div class="ctl"><label for="cFx">₹ per $</label><input type="range" id="cFx" min="80" max="100" step="0.5" value="90"><output id="cFxO"></output></div>
- <div class="readout" id="cOutTable"></div>
-</div>
-<p class="muted">Gemini counts a picture this size as a few hundred tokens. xAI does not publish an image token count we could confirm, so try a higher input value for Grok.</p>
-
-<h2>Recommendation</h2>
-<ol>
-<li><b>Now (simulation):</b> <code>SAR_DETECTOR=color</code>, <code>SAR_VERIFIER=none</code>. Zero cost.</li>
-<li><b>Drone tests:</b> add <code>SAR_DETECTOR=yolo</code>. Still zero cost.</li>
-<li><b>Verifier:</b> create a Gemini API key in Google AI Studio, enable billing on that Google Cloud project, set a <b>budget alert at ₹2,000</b> in Cloud Billing, and set:
-<pre><code>SAR_VERIFIER=gemini
-SAR_AI_API_KEY=your-key
-SAR_AI_MODEL=gemini-flash-lite-latest
-SAR_AI_BUDGET_INR=2000
-SAR_AI_COST_PER_CALL_INR=0.10</code></pre>
-The code stops calling once its own estimate reaches ₹2,000 in a calendar month; ₹0.10 per call is deliberately higher than the real cost, so it stops early rather than late.</li>
-<li><b>If you prefer Grok:</b> buy the smallest credit amount in the xAI console, pick a model that accepts images, and set <code>SAR_VERIFIER=grok</code>, <code>SAR_AI_MODEL=&lt;that model&gt;</code>, <code>SAR_AI_COST_PER_CALL_INR=0.50</code>. Prepaid credit means you can never spend more than you loaded.</li>
-</ol>
-<div class="warn"><b>Privacy:</b> frames sent to a cloud model leave your laptop. Only new-incident frames are sent, and only when a verifier is enabled. On free tiers, providers may use content to improve their products; read the terms.</div>
-<script>
-{
-const $ = id => document.getElementById(id);
-const P = [['Gemini Flash-Lite', 0.30, 2.50], ['Grok 4.3', 1.25, 2.50], ['Grok 4.7', 2.00, 6.00]];
-const calc = () => {
-  const i = +$('cIn').value, o = +$('cOut').value, n = +$('cChecks').value, fx = +$('cFx').value;
-  $('cInO').textContent = i; $('cOutO').textContent = o; $('cChecksO').textContent = n.toLocaleString('en-IN'); $('cFxO').textContent = '₹' + fx;
-  $('cOutTable').innerHTML = P.map(([name, pi, po]) => {
-    const usd = (i * pi + o * po) / 1e6, inr = usd * fx * 1.18;
-    return `<div><b>${name}</b><span>₹${(inr).toFixed(3)}/check</span><br><span>₹${(inr * n).toFixed(0)}/month</span><br><small class="muted">${Math.floor(2000 / inr).toLocaleString('en-IN')} checks per ₹2,000</small></div>`;
-  }).join('');
-};
-for (const id of ['cIn', 'cOut', 'cChecks', 'cFx']) $(id).addEventListener('input', calc);
-calc();
-}
-</script>
-
-</main>
-</body>
+<body><p>This page moved: <a href="index.html#guide-ai">Choosing the AI (≤ ₹2,000)</a>.</p></body>
 </html>

@@ -42,8 +42,11 @@ pipeline step with level, source and numbers; saved as `data/flights/<id>/events
 **Analytics** (KPIs and charts) and **Snapshots** (every detection photo with its box and
 confidence). APIs: `GET /api/state`, `/api/events?after=N`, `/api/analytics`, `/api/snapshots`.
 
-The docs site has three tabs: **Docs**, **Simulation** (the whole pipeline in the browser) and
-**Drone** (hardware steps, then a read-only live view of `http://127.0.0.1:8000`).
+The website (https://sar-drone.onrender.com) has two pages: **Simulation & Guide**
+(`docs/index.html`: the whole pipeline in the browser plus every guide chapter) and **Live drone**
+(`docs/drone.html`: step-by-step setup with every command, then a read-only live view of
+`http://127.0.0.1:8000`). Guide chapters live in `docs-src/chapters/`; after editing one, run
+`python tools/build_docs.py`.
 
 ## Modes
 
