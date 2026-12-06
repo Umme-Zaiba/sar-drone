@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAR Flight History</title>
+<style>
+  :root { --bg:#0f1214; --panel:#171b1f; --line:#2a3036; --text:#e6e8ea; --muted:#8b949e; --accent:#ff7a1a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  a { color:#58a6ff; }
+  main { display:grid; grid-template-columns: 260px minmax(0,1fr); min-height:calc(100vh - 50px); }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  aside { border-right:1px solid var(--line); padding:10px; }
+  aside button { display:block; width:100%; text-align:left; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; margin-bottom:6px; cursor:pointer; }
+  aside button.on { border-color:var(--accent); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap:10px; padding:12px; }
+  figure { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  figure.hit { border-color:var(--accent); }
+  figure img { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; background:#000; }
+  figcaption { padding:6px 8px; font-size:12px; color:var(--muted); }
+  figcaption b { color:var(--text); }
+</style>
+</head>
+<body>
+<header><h1>Flight history</h1><a href="/">← Live dashboard</a><span id="info" style="color:var(--muted)"></span></header>
+<main>
+  <aside id="flights"></aside>
+  <section class="grid" id="frames"><p>Pick a flight.</p></section>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadFlights() {
+  const flights = await (await fetch('/api/flights')).json();
+  document.getElementById('flights').innerHTML = flights.map(f =>
+    `<button data-id="${esc(f.id)}">${esc(f.id)}<br><small>${new Date(f.started_at * 1000).toLocaleString()} · ${f.incident_count} incidents</small></button>`).join('') || '<p>No flights yet.</p>';
+  for (const b of document.querySelectorAll('aside button')) b.onclick = () => show(b.dataset.id);
+  if (flights[0]) show(flights[0].id);
+}
+async function show(id) {
+  for (const b of document.querySelectorAll('aside button')) b.classList.toggle('on', b.dataset.id === id);
+  const rows = await (await fetch(`/api/history?flight_id=${encodeURIComponent(id)}&limit=500`)).json();
+  document.getElementById('info').textContent = `${rows.length} stored frames (newest first). Orange = frame with a detection.`;
+  document.getElementById('frames').innerHTML = rows.map(r => `
+    <figure class="${r.kind === 'hit' ? 'hit' : ''}">
+      ${r.image_path ? `<img loading="lazy" src="/media/${esc(r.image_path)}" alt="">` : '<div style="aspect-ratio:4/3;display:grid;place-items:center;color:#8b949e">image pruned</div>'}
+      <figcaption><b>${esc(r.kind)}</b> · ${new Date(r.frame_ts * 1000).toLocaleTimeString()}<br>
+      ${r.lat != null ? `${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}` : 'no GPS'} · ${r.alt_rel_m != null ? r.alt_rel_m.toFixed(0) + ' m' : ''} · ${r.battery_v != null ? r.battery_v.toFixed(2) + ' V' : ''}</figcaption>
+    </figure>`).join('');
+}
+loadFlights();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start here · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="guide-start">
+<main class="content">
+<h1>Start here: the big picture</h1>
+<p class="lede">If you know web backends, you already know most of this system. It is three computers passing messages, and only one of them is allowed to fly.</p>
+
+<h2>Think of it as a web system</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Drone part</th><th>Software analogy</th><th>What it really does</th></tr></thead>
+<tbody>
+<tr><td><b>Pixhawk 2.4.8</b></td><td>A real-time embedded service with its own database of settings (parameters)</td><td>Runs ArduPilot. Reads sensors ~400 times a second and sets motor speeds. Owns every emergency decision.</td></tr>
+<tr><td><b>Raspberry Pi 3B</b></td><td>An edge server / sidecar</td><td>A small Linux computer. Reads the Pixhawk's telemetry over a serial cable, takes photos, serves them over HTTP on port 5000.</td></tr>
+<tr><td><b>Laptop</b></td><td>The backend + frontend</td><td>Pulls photos from the Pi, runs person detection, stores results in SQLite, serves a dashboard on port 8000.</td></tr>
+<tr><td><b>FlySky FS-i6 transmitter</b></td><td>The admin override</td><td>The pilot's hand controller. Always able to take over.</td></tr>
+<tr><td><b>MAVLink</b></td><td>The wire protocol (like a compact binary JSON)</td><td>Small binary messages: HEARTBEAT, ATTITUDE, GLOBAL_POSITION_INT, SYS_STATUS.</td></tr>
+<tr><td><b>Wi-Fi hotspot</b></td><td>The LAN</td><td>Pi and laptop join the same phone hotspot and talk HTTP. No internet needed.</td></tr>
+</tbody></table></div>
+
+<h2>One frame's journey in five steps</h2>
+<ol class="steps">
+<li><b class="t">The Pixhawk talks to the Pi</b>Ten times a second it sends attitude (roll, pitch, yaw) and five times a second position, as MAVLink bytes over three wires. The Pi keeps the last 3 seconds.</li>
+<li><b class="t">The camera fills one slot in RAM</b>The Pi Camera produces about 10 JPEGs a second. Only the newest is kept; each knows the time it was taken.</li>
+<li><b class="t">The laptop asks for a snapshot</b>Twice a second the laptop sends <code>GET /snapshot</code>. The Pi replies with the JPEG and, in a header, the telemetry sample nearest to that photo's capture time.</li>
+<li><b class="t">The laptop decides</b>A detector looks for people. For each one, geometry turns the pixel into GPS. Sightings within 15 m of each other become one "incident".</li>
+<li><b class="t">The laptop records and shows</b>The photo goes into a folder, a row into SQLite, a pin onto the map. A person presses Confirm, Dismiss or Rescued.</li>
+</ol>
+
+<h2>Two modes, same code</h2>
+<p>Today you have no drone, so the software runs in <b>simulation mode</b>: a fake Pixhawk that sends the same MAVLink bytes, and a fake camera that draws a field with orange "people". When the drone is built you switch to <b>drone mode</b> by changing settings, not code. See <a href="guide-modes.html">Simulation mode vs drone mode</a>.</p>
+<pre><code>python sar.py sim      # today: everything on one laptop
+python sar.py drone    # later: laptop talks to the real Pi</code></pre>
+
+<h2>Where to go next</h2>
+<div class="cards">
+<a class="card" href="guide-hardware.html"><b>Drone hardware for software people</b><small>Each part, what it does, how it fails.</small></a>
+<a class="card" href="guide-connection.html"><b>How the drone connects to the software</b><small>Pins, bits, bytes, MAVLink, HTTP: the full technical path.</small></a>
+<a class="card" href="guide-images.html"><b>How images reach the laptop</b><small>Exactly where each photo ends up, with real requests and database rows.</small></a>
+</div>
+
+</main>
+</body>
+</html>

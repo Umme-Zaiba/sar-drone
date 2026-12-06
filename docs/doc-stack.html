@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tech stack · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="doc-stack">
+<main class="content">
+<h1>Tech stack</h1>
+<p class="lede">Everything is free except the optional cloud AI, which is capped at ₹2,000 a month. Each piece was chosen for a 1 GB Raspberry Pi, a Windows 11 laptop, and a short deadline.</p>
+<h2>Drone side</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Job</th><th>Choice</th><th>Why</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>Autopilot firmware</td><td>ArduPilot ArduCopter 4.x</td><td>Mature failsafes, SITL simulator, large community</td><td>Free (GPL)</td></tr>
+<tr><td>Ground control</td><td>Mission Planner (Windows) + QGroundControl</td><td>Mission Planner for setup and calibration; QGC on any OS</td><td>Free</td></tr>
+<tr><td>Pi OS</td><td>Raspberry Pi OS Lite 64-bit (Bookworm)</td><td>No desktop = more RAM; picamera2 in apt</td><td>Free</td></tr>
+<tr><td>Language</td><td>Python 3 in a venv with <code>--system-site-packages</code></td><td>picamera2 and pymavlink are Python; venv protects system packages</td><td>Free</td></tr>
+<tr><td>Camera</td><td>picamera2 + hardware MJPEG encoder</td><td>Official library; encoder runs on the GPU, not the CPU</td><td>Free</td></tr>
+<tr><td>Telemetry</td><td>pymavlink</td><td>Official MAVLink library</td><td>Free</td></tr>
+<tr><td>Web server</td><td>FastAPI + uvicorn</td><td>Same framework on both sides; streaming; auto docs at <code>/docs</code></td><td>Free</td></tr>
+<tr><td>Process manager</td><td>systemd (<code>sar-edge.service</code>)</td><td>Starts at boot, restarts on crash, logs to journald</td><td>Built in</td></tr>
+</tbody></table></div>
+<h2>Laptop side</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Job</th><th>Choice</th><th>Why</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>Web server + dashboard API</td><td>FastAPI + uvicorn</td><td>Simple, typed, fast</td><td>Free</td></tr>
+<tr><td>Detection</td><td>Colour detector (default) or Ultralytics YOLO (person class)</td><td>Offline, every frame; colour needs no setup for high-vis clothing</td><td>Free (YOLO is AGPL-3.0)</td></tr>
+<tr><td>Cloud check (optional)</td><td>Gemini Flash-Lite via REST; Grok / Groq / OpenAI also supported</td><td>Second opinion on new incidents only; hard rupee cap</td><td>≤ ₹2,000/month</td></tr>
+<tr><td>Database</td><td>SQLite</td><td>Built into Python, one file, offline</td><td>Free</td></tr>
+<tr><td>Cloud mirror (optional)</td><td>Supabase</td><td>Postgres + file storage over REST</td><td>Free plan</td></tr>
+<tr><td>Map</td><td>Leaflet + OpenStreetMap tiles</td><td>No API key</td><td>Free (light use)</td></tr>
+<tr><td>Alerts</td><td>Telegram Bot API</td><td>Photo + map link to phones</td><td>Free</td></tr>
+<tr><td>HTTP client</td><td>requests</td><td>No vendor SDKs needed</td><td>Free</td></tr>
+</tbody></table></div>
+<h2>Simulation, testing and hosting</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Job</th><th>Choice</th><th>Why</th><th>Cost</th></tr></thead>
+<tbody>
+<tr><td>Simulated Pixhawk</td><td><code>sim_pixhawk.py</code> (ours)</td><td>Sends real MAVLink over UDP; flies a survey; failsafes; fault injection</td><td>Free</td></tr>
+<tr><td>Full autopilot simulator</td><td>ArduPilot SITL (WSL2 on Windows)</td><td>The real ArduPilot code on a virtual drone</td><td>Free</td></tr>
+<tr><td>Tests</td><td>pytest</td><td>Geolocation, storage, AI budget, MAVLink sim</td><td>Free</td></tr>
+<tr><td>Lint / format</td><td>Ruff</td><td>One fast tool</td><td>Free</td></tr>
+<tr><td>Code + CI</td><td>GitHub + GitHub Actions</td><td>Tests on Windows, macOS and Linux on every push</td><td>Free</td></tr>
+<tr><td>Docs site</td><td>Render static site from <code>docs/</code></td><td>Auto-deploys on push</td><td>Free</td></tr>
+<tr><td>Remote access over 4G (later)</td><td>Tailscale</td><td>Private network between Pi and laptop over any internet</td><td>Free personal plan</td></tr>
+</tbody></table></div>
+
+<h2>Repositories worth reusing</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Repository</th><th>Use it for</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/ArduPilot/ardupilot">ArduPilot/ardupilot</a></td><td>SITL simulator; firmware source</td></tr>
+<tr><td><a href="https://github.com/ArduPilot/pymavlink">ArduPilot/pymavlink</a></td><td>MAVLink in Python (used in <code>telemetry.py</code>)</td></tr>
+<tr><td><a href="https://github.com/mavlink/mavlink-router">mavlink/mavlink-router</a></td><td>Share one Pixhawk link with QGC and our code</td></tr>
+<tr><td><a href="https://github.com/stephendade/Rpanion-server">stephendade/Rpanion-server</a></td><td>Ready-made companion-computer web UI; good reference</td></tr>
+<tr><td><a href="https://github.com/raspberrypi/picamera2">raspberrypi/picamera2</a></td><td>Camera library and streaming examples</td></tr>
+<tr><td><a href="https://github.com/mavlink/qgroundcontrol">mavlink/qgroundcontrol</a></td><td>Ground control on Windows and macOS</td></tr>
+<tr><td><a href="https://github.com/ArduPilot/MissionPlanner">ArduPilot/MissionPlanner</a></td><td>Setup, calibration, parameters, logs</td></tr>
+<tr><td><a href="https://github.com/ultralytics/ultralytics">ultralytics/ultralytics</a></td><td>YOLO person detection; fine-tuning</td></tr>
+<tr><td><a href="https://github.com/VisDrone/VisDrone-Dataset">VisDrone/VisDrone-Dataset</a></td><td>Drone-view images of people for fine-tuning</td></tr>
+<tr><td><a href="https://github.com/mavlink/MAVSDK-Python">mavlink/MAVSDK-Python</a></td><td>Higher-level drone API if you later add autonomy (avoid DroneKit: unmaintained)</td></tr>
+</tbody></table></div>
+
+</main>
+</body>
+</html>

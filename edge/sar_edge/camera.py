@@ -32,6 +32,10 @@ class CameraBase:
         self._next_id = 0
 
     def _set(self, jpeg: bytes, ts: float) -> None:
+        from .sim_pixhawk import FAULTS
+
+        if FAULTS["camera_freeze"]:  # simulated camera fault: no new frames
+            return
         with self._cond:
             self._next_id += 1
             self._frame = Frame(

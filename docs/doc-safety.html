@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety, failsafes & rules · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="doc-safety">
+<main class="content">
+<h1>Safety, failsafes & rules</h1>
+<p class="lede">The rule behind everything: <b>software that can crash must not be able to crash the drone.</b> The Pi has no control authority. ArduPilot handles every emergency, and the pilot's FlySky sticks override everything.</p>
+<h2>Guardrails built into the software</h2>
+<ul>
+<li><b>Read-only MAVLink.</b> <code>telemetry.py</code> only requests message rates and reads. It never sends mode changes, arming or movement commands.</li>
+<li><b>No pin is better than a wrong pin.</b> Frames are skipped for geolocation if telemetry is older than 1 s at shutter time, GPS is not a 3D fix, altitude is below 5 m, or tilt exceeds 25°.</li>
+<li><b>Human in the loop.</b> Incidents stay "new" until a person confirms, dismisses or marks them rescued.</li>
+<li><b>One alert per person.</b> Sightings within 15 m merge into one incident.</li>
+<li><b>Bounded resources.</b> Black box and history are size-capped; the AI has per-minute, per-day and per-month (₹) limits.</li>
+<li><b>Fails quiet, not loud.</b> Network, AI, Supabase and Telegram failures are logged and skipped; detection and storage carry on.</li>
+<li><b>Fault buttons only in simulation.</b> <code>POST /sim/faults</code> returns 403 in drone mode.</li>
+</ul>
+
+<h2>ArduPilot parameters to set and test</h2>
+<p>Mission Planner → Config → Full Parameter List. Write, then reboot the Pixhawk.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Parameter</th><th>Value</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>SERIAL2_PROTOCOL</code> / <code>SERIAL2_BAUD</code></td><td>2 / 57</td><td>MAVLink 2 at 57600 baud on TELEM2</td></tr>
+<tr><td><code>BRD_SER2_RTSCTS</code></td><td>0</td><td>No flow control: CTS/RTS wires aren't connected</td></tr>
+<tr><td><code>BATT_MONITOR</code></td><td>4</td><td>Read voltage and current from the power module; calibrate against a multimeter</td></tr>
+<tr><td><code>BATT_LOW_VOLT</code> / <code>BATT_FS_LOW_ACT</code></td><td>10.6 / 2</td><td>Low battery → RTL</td></tr>
+<tr><td><code>BATT_CRT_VOLT</code> / <code>BATT_FS_CRT_ACT</code></td><td>10.2 / 1</td><td>Critical battery → land where it is (missing from the document)</td></tr>
+<tr><td><code>FS_THR_ENABLE</code></td><td>1</td><td>RC signal lost → RTL. Also set the FS-i6 receiver failsafe so throttle drops on signal loss</td></tr>
+<tr><td><code>FENCE_ENABLE</code>, <code>FENCE_TYPE</code>, <code>FENCE_ALT_MAX</code>, <code>FENCE_RADIUS</code>, <code>FENCE_ACTION</code></td><td>1, 3, 60, 150, 1</td><td>Invisible cylinder: max 60 m high, 150 m from home; crossing it → RTL</td></tr>
+<tr><td><code>RTL_ALT</code></td><td>3000</td><td>Climb to 30 m (value in cm) before returning</td></tr>
+<tr><td><code>ARMING_CHECK</code></td><td>1</td><td>All pre-arm checks on. Never disable them to "make it arm"</td></tr>
+<tr><td><code>FS_GCS_ENABLE</code></td><td>0 for now</td><td>Wi-Fi is not the control link; a Wi-Fi drop should not trigger RTL</td></tr>
+</tbody></table></div>
+
+<h2>What happens when something fails</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Failure</th><th>Handled by</th><th>What happens</th><th>Try it</th></tr></thead>
+<tbody>
+<tr><td>Wi-Fi drops</td><td>Software</td><td>Drone keeps flying. Pi keeps recording the black box. Dashboard shows "link: down" and resumes on reconnect</td><td>Sim: wifi_drop</td></tr>
+<tr><td>Pi crashes or browns out</td><td>systemd</td><td>Restarts in ~3 s. Flight unaffected</td><td>–</td></tr>
+<tr><td>TELEM2 cable loose</td><td>Software</td><td>Telemetry stale → no pins; video continues</td><td>Sim: telemetry_loss</td></tr>
+<tr><td>GPS lost</td><td>ArduPilot + software</td><td>EKF failsafe lands; software skips pins without a 3D fix</td><td>Sim: gps_loss</td></tr>
+<tr><td>Camera freezes</td><td>Software</td><td>Frame age grows; <code>/health</code> reports it; no new detections</td><td>Sim: camera_freeze</td></tr>
+<tr><td>RC signal lost</td><td>ArduPilot</td><td>RTL (only if the receiver failsafe is configured and tested)</td><td>Bench test</td></tr>
+<tr><td>Battery low / critical</td><td>ArduPilot</td><td>RTL / land. Dashboard warns only</td><td>Sim: drain battery</td></tr>
+<tr><td>AI 429, timeout, no internet, budget reached</td><td>Software</td><td>Check skipped; local detection continues</td><td>Unset the key</td></tr>
+<tr><td>False positive</td><td>Human</td><td>Stays "new" until dismissed. No automatic dispatch</td><td>Dashboard</td></tr>
+<tr><td>Disk filling</td><td>Software</td><td>Black box and history capped; hits kept</td><td>–</td></tr>
+</tbody></table></div>
+
+<h2>Before every flight</h2>
+<ul>
+<li>Bench tests with <b>propellers off</b>. Props on only outdoors, with people behind the pilot.</li>
+<li>Compass calibrated with the Pi and battery mounted; GPS mast away from the Pi and ESCs.</li>
+<li>Range test with the Pi's Wi-Fi on: FS-i6 and Wi-Fi both use 2.4 GHz. Keep the receiver antennas away from the Pi.</li>
+<li>Test RC-loss failsafe at low height first (switch the transmitter off, watch it RTL), then the battery failsafe.</li>
+<li>First flights in Stabilize / AltHold / Loiter; AUTO only after those are boring. Measure real flight time: 1800 mAh on an F450 with this payload will be short.</li>
+<li>LiPo: never below 3.3 V per cell, charge on a fire-safe surface, never unattended.</li>
+<li>From the laptop: <code>python sar.py check</code> shows telemetry age, GPS fix, mode and battery before take-off.</li>
+</ul>
+
+<h2>India: drone rules</h2>
+<p>Under the Drone Rules 2021, an F450 with this payload (roughly 1–1.5 kg) is a <b>micro drone</b> (250 g–2 kg). Micro drones flown for non-commercial purposes don't need a remote pilot certificate. Drones generally need a Unique Identification Number on the Digital Sky platform unless exempt. Green zones (up to 120 m, not marked yellow or red) need no flight permission; check the Digital Sky airspace map for each site. There is an exemption for R&amp;D and educational institutions testing on their own premises in a green zone, but sources disagree on whether it covers private institutions. Ask the college and check the current rules before the demo. This is not legal advice.</p>
+
+</main>
+</body>
+</html>

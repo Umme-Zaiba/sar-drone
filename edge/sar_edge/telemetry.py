@@ -212,4 +212,12 @@ class MavlinkTelemetry(TelemetryBase):
 
 
 def make_telemetry(conn: str, home_lat: float, home_lon: float) -> TelemetryBase:
-    return MockTelemetry(home_lat, home_lon) if conn == "mock" else MavlinkTelemetry(conn)
+    """mock = pure-Python fake; sim = simulated Pixhawk speaking real MAVLink; else a real link."""
+    if conn == "mock":
+        return MockTelemetry(home_lat, home_lon)
+    if conn == "sim":
+        from .sim_pixhawk import SimPixhawk
+
+        SimPixhawk(home_lat, home_lon, target="udpout:127.0.0.1:14560").start()
+        return MavlinkTelemetry("udpin:127.0.0.1:14560")
+    return MavlinkTelemetry(conn)

@@ -14,10 +14,6 @@ GeminiVerifier     - asks Google Gemini to confirm a candidate frame. Rate-limit
 from __future__ import annotations
 
 import io
-import json
-import threading
-import time
-from collections import deque
 from dataclasses import dataclass
 
 
@@ -115,86 +111,5 @@ class YoloDetector:
         return out
 
 
-class RateLimiter:
-    """Sliding-window limiter for per-minute and per-day API quotas."""
-
-    def __init__(self, per_min: int, per_day: int):
-        self.per_min, self.per_day = per_min, per_day
-        self.minute: deque[float] = deque()
-        self.day: deque[float] = deque()
-        self.lock = threading.Lock()
-
-    def try_acquire(self) -> bool:
-        now = time.time()
-        with self.lock:
-            while self.minute and now - self.minute[0] > 60:
-                self.minute.popleft()
-            while self.day and now - self.day[0] > 86_400:
-                self.day.popleft()
-            if len(self.minute) >= self.per_min or len(self.day) >= self.per_day:
-                return False
-            self.minute.append(now)
-            self.day.append(now)
-            return True
-
-
-GEMINI_PROMPT = (
-    "This is a top-down (nadir) drone photo from a search-and-rescue flight. "
-    "Is there a person who may need rescue? Return JSON only."
-)
-
-
-class GeminiVerifier:
-    """Second opinion from Gemini on a frame that the local detector flagged."""
-
-    def __init__(self, api_key: str, model: str, per_min: int, per_day: int):
-        from google import genai  # pip install google-genai
-
-        self.client, self.model = genai.Client(api_key=api_key), model
-        self.limiter = RateLimiter(per_min, per_day)
-
-    def verify(self, jpeg: bytes) -> dict | None:
-        """Return the verdict dict, or None if skipped or failed.
-
-        Keys: person_present, rescue_needed, confidence, description.
-        """
-        if not self.limiter.try_acquire():
-            return None  # quota protection: local detection still stands, just unverified
-        from google.genai import types
-
-        schema = {
-            "type": "object",
-            "properties": {
-                "person_present": {"type": "boolean"},
-                "rescue_needed": {"type": "boolean"},
-                "confidence": {"type": "number"},
-                "description": {"type": "string"},
-            },
-            "required": ["person_present", "rescue_needed", "confidence", "description"],
-        }
-        try:
-            resp = self.client.models.generate_content(
-                model=self.model,
-                contents=[types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"), GEMINI_PROMPT],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                    http_options=types.HttpOptions(timeout=8000),
-                ),
-            )
-            return json.loads(resp.text)
-        except Exception as exc:  # network down, quota exceeded (429), bad JSON...
-            print(f"[gemini] skipped: {exc!r}")
-            return None
-
-
 def make_detector(cfg):
     return YoloDetector(cfg.yolo_model) if cfg.detector == "yolo" else ColorBlobDetector()
-
-
-def make_verifier(cfg):
-    if cfg.verifier == "gemini" and cfg.gemini_api_key:
-        return GeminiVerifier(
-            cfg.gemini_api_key, cfg.gemini_model, cfg.gemini_max_per_min, cfg.gemini_max_per_day
-        )
-    return None

@@ -6,6 +6,7 @@ GET /snapshot      newest JPEG + the telemetry captured at the SAME instant (X-T
                    -> the ground station pulls this for AI analysis
 GET /telemetry     latest telemetry as JSON
 GET /health        liveness info (frame age, telemetry age, link status)
+GET/POST /sim/faults  simulation only: read or inject faults (wifi_drop, gps_loss, ...)
 """
 
 from __future__ import annotations
@@ -14,12 +15,35 @@ import asyncio
 import json
 import time
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
+from .sim_pixhawk import FAULTS
 
-def create_app(camera, telemetry) -> FastAPI:
+
+def create_app(camera, telemetry, simulation: bool = False) -> FastAPI:
     app = FastAPI(title="SAR Edge")
+
+    @app.middleware("http")
+    async def wifi_drop(request: Request, call_next):
+        # Simulated radio link loss: everything except the sim control API stops answering.
+        if simulation and FAULTS["wifi_drop"] and not request.url.path.startswith("/sim"):
+            return Response(status_code=503, content=b"simulated Wi-Fi drop")
+        return await call_next(request)
+
+    @app.get("/sim/faults")
+    def get_faults() -> JSONResponse:
+        return JSONResponse({"simulation": simulation, **FAULTS})
+
+    @app.post("/sim/faults")
+    async def set_faults(request: Request) -> JSONResponse:
+        if not simulation:
+            return JSONResponse({"error": "not in simulation mode"}, status_code=403)
+        body = await request.json()
+        for key, value in body.items():
+            if key in FAULTS:
+                FAULTS[key] = value
+        return JSONResponse({"simulation": True, **FAULTS})
 
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:
@@ -79,6 +103,13 @@ def create_app(camera, telemetry) -> FastAPI:
                 "frame_age_s": round(now - frame.ts, 2) if frame else None,
                 "telemetry_age_s": round(now - t.ts, 2) if t.ts else None,
                 "telemetry_source": t.source,
+                "simulation": simulation,
+                "mode": t.mode,
+                "armed": t.armed,
+                "gps_fix": t.gps_fix,
+                "satellites": t.satellites,
+                "battery_v": t.battery_v,
+                "alt_rel_m": t.alt_rel_m,
             }
         )
 
