@@ -49,6 +49,11 @@ class EdgeConfig:
     host: str = _env("SAR_HOST", "0.0.0.0")
     port: int = int(_env("SAR_PORT", "5000"))
 
+    @property
+    def simulation(self) -> bool:
+        """True when any hardware is simulated (enables the /sim/faults API)."""
+        return self.camera == "synthetic" or self.mavlink in ("sim", "mock")
+
     # Black-box recorder: keeps a bounded ring buffer of low-rate frames + telemetry on disk
     record_dir: Path = Path(_env("SAR_RECORD_DIR", "./blackbox"))
     record_every_s: float = float(_env("SAR_RECORD_EVERY_S", "1.0"))  # 0 disables recording

@@ -5,8 +5,9 @@ import uvicorn
 from .alerts import make_alerter
 from .app import create_app
 from .config import CONFIG
-from .detectors import make_detector, make_verifier
+from .detectors import make_detector
 from .storage import LocalStore, SupabaseMirror
+from .verifiers import make_verifier
 from .worker import Worker
 
 

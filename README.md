@@ -1,69 +1,72 @@
-# SAR Drone — companion + ground station software
+# SAR Drone: companion + ground station software
 
-Autonomous search-and-rescue quadcopter software (F450 + Pixhawk 2.4.8 + Raspberry Pi 3B + Pi Camera V2).
-Full documentation, simulators and glossary: [`docs/index.html`](docs/index.html) (deployed on Render).
+Search-and-rescue quadcopter software (F450 + Pixhawk 2.4.8 + Raspberry Pi 3B + Pi Camera V2).
+Full guide, documentation, simulators and the Windows command book: [`docs/`](docs/index.html)
+(deployed as a Render static site).
 
 ```
-edge/    runs on the Raspberry Pi (or on a laptop in sim mode): camera + MAVLink telemetry + live stream + black box
-ground/  runs on the rescuer's laptop (Windows 11 / macOS): detection + GPS geolocation + incidents + storage + dashboard
-tests/   geolocation maths tests (pytest)
-docs/    documentation site (static HTML, Render)
+sar.py   one launcher: sim | sitl | drone | edge | check
+edge/    runs on the Raspberry Pi (or on the laptop in simulation): camera + MAVLink telemetry
+         + live stream + black box; includes a simulated Pixhawk that speaks real MAVLink
+ground/  runs on the rescuer's laptop (Windows 11 / macOS): detection + GPS geolocation
+         + incidents + storage + optional cloud AI check + dashboard
+tests/   pytest
+docs/    documentation website (static HTML)
 ```
 
-## Quick start on a laptop (no hardware needed)
-
-Windows 11 (PowerShell):
+## Quick start on Windows 11 (no hardware needed)
 
 ```powershell
-git clone https://github.com/Umme-Zaiba/sar-drone.git
+gh auth login
+gh repo clone Umme-Zaiba/sar-drone
 cd sar-drone
 py -3.12 -m venv .venv
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 copy edge\.env.sim.example edge\.env
 copy ground\.env.example ground\.env
+python -m pytest -q tests
+python sar.py sim
 ```
 
-macOS (Terminal):
+macOS: same steps with `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp`.
 
-```bash
-git clone https://github.com/Umme-Zaiba/sar-drone.git
-cd sar-drone
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp edge/.env.sim.example edge/.env
-cp ground/.env.example ground/.env
-```
+`python sar.py sim` starts a simulated drone (simulated Pixhawk sending real MAVLink over UDP +
+synthetic camera) and the ground station, then opens http://127.0.0.1:8000. Within about two
+minutes three incidents appear. The dashboard's Simulation controls inject faults (Wi-Fi drop,
+telemetry loss, GPS loss, camera freeze, low battery).
 
-Then, in two terminals (activate the venv in each):
+## Modes
 
-```
-cd edge   ;  python -m sar_edge      # fake drone on http://127.0.0.1:5000
-cd ground ;  python -m sar_ground    # dashboard on http://127.0.0.1:8000
-```
-
-Open http://127.0.0.1:8000. The mock drone flies a lawnmower pattern over three orange "victims";
-within ~2 minutes three incidents appear on the map, each within ~2 m of the true position.
-
-Run the tests: `python -m pytest -q tests`
+| Command | Mode | What runs |
+|---|---|---|
+| `python sar.py sim` | Simulation | Simulated Pixhawk + synthetic camera + ground station, one laptop |
+| `python sar.py sitl` | SITL | Same, but telemetry from ArduPilot SITL on UDP 14551 |
+| `python sar.py drone` | Drone (laptop) | Ground station talking to the Pi at `SAR_EDGE_URL` |
+| `python sar.py edge` | Drone (Pi) | Edge service by hand (normally systemd runs it) |
+| `python sar.py check` | Any | Python, packages, settings and the edge's `/health` |
 
 ## On the Raspberry Pi
 
 ```bash
-git clone https://github.com/Umme-Zaiba/sar-drone.git ~/sar-drone
+gh repo clone Umme-Zaiba/sar-drone ~/sar-drone
 bash ~/sar-drone/edge/deploy/pi_setup.sh
 sudo reboot
 ```
 
-Update later from the laptop: `ssh pi@sardrone.local "cd ~/sar-drone && git pull && sudo systemctl restart sar-edge"`
+`pi_setup.sh` is required even with perfect wiring: it frees the GPIO UART from the Linux serial
+console and Bluetooth so MAVLink reaches `/dev/serial0`.
 
 ## Key design rules
 
-1. The Pixhawk owns flight safety (battery, RC-loss, geofence failsafes). This software never commands the aircraft.
+1. The Pixhawk owns flight safety (battery, RC-loss, geofence failsafes). This software never
+   commands the aircraft.
 2. Every frame is paired with the telemetry captured at the same instant (`/snapshot` + `X-Telemetry`).
-3. Local, free, offline detection runs on every frame; Gemini (optional) only verifies new incidents, rate-limited to the free tier.
+3. Free local detection runs on every frame; a cloud AI check (optional) only verifies new
+   incidents, with per-minute, per-day and monthly rupee limits (`SAR_AI_BUDGET_INR`, default 2000).
 4. Local-first storage (SQLite + folders); Supabase is an optional mirror.
-5. A wrong GPS pin is worse than none: frames with stale telemetry, no 3D fix, low altitude or high tilt are skipped.
+5. A wrong GPS pin is worse than none: frames with stale telemetry, no 3D fix, low altitude or
+   high tilt are skipped.
 
 Licence note: if you enable `SAR_DETECTOR=yolo`, Ultralytics YOLO is AGPL-3.0.

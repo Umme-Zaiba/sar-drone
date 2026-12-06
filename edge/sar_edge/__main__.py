@@ -21,7 +21,10 @@ def main() -> None:
         f"[edge] camera={CONFIG.camera} mavlink={CONFIG.mavlink} -> http://{CONFIG.host}:{CONFIG.port}"
     )
     uvicorn.run(
-        create_app(camera, telemetry), host=CONFIG.host, port=CONFIG.port, log_level="warning"
+        create_app(camera, telemetry, simulation=CONFIG.simulation),
+        host=CONFIG.host,
+        port=CONFIG.port,
+        log_level="warning",
     )
 
 

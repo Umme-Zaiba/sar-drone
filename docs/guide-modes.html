@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation mode vs drone mode · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="guide-modes">
+<main class="content">
+<h1>Simulation mode vs drone mode</h1>
+<p class="lede">Same code, different settings. Simulation replaces the hardware with fakes that behave like it; drone mode talks to the real parts. Build and test everything in simulation now, then switch.</p>
+
+<h2>What is real and what is simulated</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Part</th><th>Simulation mode (<code>sar.py sim</code>)</th><th>SITL mode (<code>sar.py sitl</code>)</th><th>Drone mode</th></tr></thead>
+<tbody>
+<tr><td>Flight controller</td><td><span class="tag sim">sim</span> sim_pixhawk.py: Python flight model sending real MAVLink over UDP</td><td><span class="tag real">real code</span> ArduPilot SITL: the real ArduPilot firmware on your PC</td><td><span class="tag real">real</span> Pixhawk over UART</td></tr>
+<tr><td>Camera</td><td><span class="tag sim">sim</span> synthetic top-down field with orange people</td><td><span class="tag sim">sim</span> synthetic, following SITL's position</td><td><span class="tag real">real</span> Pi Camera V2</td></tr>
+<tr><td>Edge program</td><td>runs on the laptop, port 5000</td><td>runs on the laptop</td><td>runs on the Pi under systemd</td></tr>
+<tr><td>Wi-Fi</td><td>localhost (faults simulate drops)</td><td>localhost</td><td>phone hotspot</td></tr>
+<tr><td>Ground station</td><td colspan="3">identical in all modes: the same detector, geolocation, storage, dashboard</td></tr>
+</tbody></table></div>
+
+<h2>Simulation mode</h2>
+<pre><code>python sar.py sim</code></pre>
+<p>Starts the edge with <code>SAR_CAMERA=synthetic</code> and <code>SAR_MAVLINK=sim</code>, then the ground station, then opens the dashboard. The simulated drone takes off at the configured home point, flies a 4-leg lawnmower search at 30 m over three people, and returns. Use the <b>Simulation controls</b> panel to inject faults:</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Fault</th><th>What it simulates</th><th>What you should see</th></tr></thead>
+<tbody>
+<tr><td>Wi-Fi drop</td><td>Laptop can't reach the Pi</td><td>"link: down"; detection pauses; recovers by itself</td></tr>
+<tr><td>Unplug UART</td><td>TELEM2 cable falls off</td><td>Video continues, telemetry goes stale, no new pins ("stale telemetry" skips)</td></tr>
+<tr><td>GPS loss</td><td>Fix drops to 0</td><td>No pins ("no 3D GPS fix"); simulated Pixhawk switches to LAND</td></tr>
+<tr><td>Camera freeze</td><td>Camera stops</td><td>Video freezes, "duplicate frame" skips</td></tr>
+<tr><td>Drain battery</td><td>Pack sags to 10.55 V</td><td>Simulated Pixhawk switches to RTL; dashboard shows red voltage</td></tr>
+</tbody></table></div>
+
+<h2>SITL mode (real ArduPilot, simulated physics)</h2>
+<p>When you want ArduPilot's real behaviour (missions, failsafes, parameters), run SITL in WSL2 and point the edge at it. Setup is in the <a href="commands.html#sitl">command book</a>.</p>
+<pre><code>python sar.py sitl</code></pre>
+
+<h2>Drone mode</h2>
+<p>On the Pi the edge runs as a service with <code>edge/.env</code>:</p>
+<pre><code>SAR_CAMERA=picamera
+SAR_MAVLINK=serial:/dev/serial0:57600</code></pre>
+<p>On the laptop, <code>ground/.env</code> points at the Pi, then:</p>
+<pre><code>SAR_EDGE_URL=http://sardrone.local:5000
+
+python sar.py drone</code></pre>
+<div class="note">Bench-test drone mode with propellers removed: power the drone from its battery, carry it by hand over a person in an orange jacket, and check the pin lands near them.</div>
+
+<h2>How the code switches</h2>
+<pre><code># edge/sar_edge/telemetry.py
+def make_telemetry(conn, home_lat, home_lon):
+    if conn == "mock":  return MockTelemetry(...)          # simplest fake, no MAVLink
+    if conn == "sim":                                       # fake Pixhawk, real MAVLink
+        SimPixhawk(...).start()
+        return MavlinkTelemetry("udpin:127.0.0.1:14560")
+    return MavlinkTelemetry(conn)                           # serial:/dev/serial0:57600, udp:..., COM5</code></pre>
+
+</main>
+</body>
+</html>

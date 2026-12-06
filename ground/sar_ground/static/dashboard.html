@@ -25,6 +25,9 @@
   .kv b { display:block; font-size:11px; color:var(--muted); font-weight:500; }
   .inc { display:grid; grid-template-columns: 96px 1fr; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
   .inc img { width:96px; height:72px; object-fit:cover; border-radius:4px; }
+  #simbtns button { background:#0f1214; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 12px; margin:0 6px 6px 0; cursor:pointer; min-height:40px; }
+  #simbtns button.on { background:var(--bad); border-color:var(--bad); }
+  a.pill { color:var(--text); text-decoration:none; }
   .inc button { background:#0f1214; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:2px 8px; margin:4px 4px 0 0; cursor:pointer; }
   a { color:#58a6ff; }
   small { color:var(--muted); }
@@ -35,13 +38,20 @@
   <h1>SAR Ground Station</h1>
   <span class="pill" id="link">link: …</span>
   <span class="pill" id="flight">flight: …</span>
+  <span class="pill" id="mode">mode: …</span>
   <span class="pill" id="analysed">frames: 0</span>
+  <span class="pill" id="ai">AI: off</span>
+  <a class="pill" href="/history">Flight history →</a>
   <small id="err"></small>
 </header>
 <main>
   <div style="display:grid; gap:12px; min-width:0">
     <section><h2>Live camera (from the drone)</h2><img id="video" alt="live video"></section>
     <section><h2>Telemetry (at shutter time)</h2><div class="grid" id="tel"></div><small id="skips"></small></section>
+    <section id="simbox" style="display:none"><h2>Simulation controls (simulated hardware faults)</h2>
+      <div id="simbtns"></div>
+      <small>These switch faults inside the simulated drone, so you can watch how the software and the simulated Pixhawk react.</small>
+    </section>
   </div>
   <div style="display:grid; gap:12px; min-width:0">
     <section><h2>Map</h2><div id="map"></div></section>
@@ -67,6 +77,10 @@ async function tick() {
   const link = document.getElementById('link');
   link.textContent = 'link: ' + s.link; link.className = 'pill ' + (s.link === 'ok' ? 'ok' : 'bad');
   document.getElementById('flight').textContent = 'flight: ' + s.flight_id;
+  const m = document.getElementById('mode'); m.textContent = s.mode === 'simulation' ? 'SIMULATION' : 'DRONE';
+  m.className = 'pill ' + (s.mode === 'simulation' ? 'warn' : 'ok');
+  const ai = s.ai || {}; document.getElementById('ai').textContent = ai.provider && ai.provider !== 'none'
+    ? `AI: ${ai.provider} · ${ai.status} · ₹${ai.spent_inr ?? 0}/${ai.budget_inr ?? '–'}` : 'AI: off (local detector only)';
   document.getElementById('analysed').textContent = 'frames analysed: ' + s.frames_analysed;
   document.getElementById('err').textContent = s.last_error || '';
   const t = s.telemetry || {};
@@ -92,7 +106,7 @@ async function tick() {
       <img src="/media/${i.best_image}" alt="hit">
       <div>
         <b>#${i.id}</b> · ${i.status} · conf ${fmt(i.best_confidence, 2)} · ${i.hits} sightings
-        ${i.verified === 1 ? '· <span class="ok">Gemini: person</span>' : i.verified === 0 ? '· <span class="warn">Gemini: no person</span>' : ''}<br>
+        ${i.verified === 1 ? '· <span class="ok">AI check: person</span>' : i.verified === 0 ? '· <span class="warn">AI check: no person</span>' : ''}<br>
         <small>${i.description || ''}</small><br>
         <a href="https://maps.google.com/?q=${i.lat},${i.lon}" target="_blank" rel="noopener">${i.lat.toFixed(6)}, ${i.lon.toFixed(6)}</a><br>
         <button onclick="setStatus(${i.id},'confirmed')">Confirm</button><button onclick="setStatus(${i.id},'dismissed')">Dismiss</button><button onclick="setStatus(${i.id},'rescued')">Rescued</button>
@@ -104,6 +118,23 @@ async function tick() {
     incMarkers[i.id].setLatLng([i.lat, i.lon]).setStyle({ color: colour, fillColor: colour, fillOpacity: .7 });
   }
 }
+const FAULTS = [
+  ['wifi_drop', 'Wi-Fi drop'], ['telemetry_loss', 'Unplug UART (telemetry)'],
+  ['gps_loss', 'GPS loss'], ['camera_freeze', 'Camera freeze'],
+];
+let faults = {};
+async function loadFaults() {
+  try { faults = await (await fetch('/api/sim/faults')).json(); } catch { faults = {}; }
+  const box = document.getElementById('simbox');
+  if (!faults.simulation) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  document.getElementById('simbtns').innerHTML =
+    FAULTS.map(([k, label]) => `<button class="${faults[k] ? 'on' : ''}" onclick="toggleFault('${k}')">${label}: ${faults[k] ? 'ON' : 'off'}</button>`).join('') +
+    `<button onclick="setFault({battery_volts: 10.55})">Drain battery to 10.55 V</button>`;
+}
+async function setFault(body) { await fetch('/api/sim/faults', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); loadFaults(); }
+function toggleFault(k) { setFault({ [k]: !faults[k] }); }
+loadFaults(); setInterval(loadFaults, 3000);
 tick(); setInterval(tick, 1000);
 </script>
 </body>

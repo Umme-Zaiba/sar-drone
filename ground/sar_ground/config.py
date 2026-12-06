@@ -21,6 +21,7 @@ _e = os.environ.get
 
 @dataclass(frozen=True)
 class GroundConfig:
+    mode: str = _e("SAR_MODE", "drone")  # label shown on the dashboard: simulation | drone
     edge_url: str = _e("SAR_EDGE_URL", "http://127.0.0.1:5000")  # e.g. http://sardrone.local:5000
     poll_hz: float = float(_e("SAR_POLL_HZ", "2"))  # how many snapshots/second to analyse
 
@@ -28,11 +29,14 @@ class GroundConfig:
     # optional verifier runs only on positives (Gemini, rate-limited to fit the free tier).
     detector: str = _e("SAR_DETECTOR", "color")  # color | yolo
     yolo_model: str = _e("SAR_YOLO_MODEL", "yolo26n.pt")
-    verifier: str = _e("SAR_VERIFIER", "none")  # none | gemini
-    gemini_api_key: str = _e("GEMINI_API_KEY", "")
-    gemini_model: str = _e("SAR_GEMINI_MODEL", "gemini-2.5-flash-lite")
-    gemini_max_per_min: int = int(_e("SAR_GEMINI_MAX_PER_MIN", "4"))
-    gemini_max_per_day: int = int(_e("SAR_GEMINI_MAX_PER_DAY", "18"))
+    # Cloud AI second opinion: none | gemini | grok | groq | openai   (see verifiers.py)
+    verifier: str = _e("SAR_VERIFIER", "none")
+    ai_api_key: str = _e("SAR_AI_API_KEY", _e("GEMINI_API_KEY", ""))
+    ai_model: str = _e("SAR_AI_MODEL", "gemini-flash-lite-latest")
+    ai_max_per_min: int = int(_e("SAR_AI_MAX_PER_MIN", "6"))
+    ai_max_per_day: int = int(_e("SAR_AI_MAX_PER_DAY", "300"))
+    ai_budget_inr: float = float(_e("SAR_AI_BUDGET_INR", "2000"))  # hard monthly cap
+    ai_cost_per_call_inr: float = float(_e("SAR_AI_COST_PER_CALL_INR", "0.10"))  # estimate
     min_confidence: float = float(_e("SAR_MIN_CONFIDENCE", "0.6"))
 
     # Geolocation / camera mounting

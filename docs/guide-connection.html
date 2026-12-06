@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the drone connects to the software · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="guide-connection">
+<main class="content">
+<h1>How the drone connects to the software</h1>
+<p class="lede">There are two links. The Pixhawk talks to the Pi over a three-wire serial cable using MAVLink. The Pi talks to the laptop over Wi-Fi using HTTP. Each layer below is one hop of that path, from copper to Python objects.</p>
+
+<div class="bd-row" style="grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr) 90px minmax(0,1fr)">
+ <div class="blk drone"><b>Pixhawk TELEM2</b>ArduPilot writes MAVLink 2 bytes at 57600 baud</div>
+ <div class="arrow">3 wires<br>TX · RX · GND</div>
+ <div class="blk drone"><b>Raspberry Pi</b><code>/dev/serial0</code> → pymavlink → Telemetry objects → FastAPI</div>
+ <div class="arrow">Wi-Fi<br>HTTP :5000</div>
+ <div class="blk laptop"><b>Laptop</b>requests → worker → SQLite / dashboard</div>
+</div>
+
+<h2>Layer 1: the cable (your DF13 → Dupont splice)</h2>
+<p>The Pixhawk 2.4.8 TELEM2 port is a 6-pin DF13 connector. Pin 1 is the red wire end.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>DF13 pin</th><th>Signal</th><th>Connect to Pi</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>+5 V (from Pixhawk)</td><td class="hi">Do not connect. Tape it off.</td><td>The Pi already gets 5 V from the UBEC. Two 5 V supplies joined together can backfeed and damage a regulator.</td></tr>
+<tr><td>2</td><td>TX (Pixhawk sends)</td><td><b>Pin 10</b> (GPIO15, RXD)</td><td>One side's transmit goes to the other side's receive.</td></tr>
+<tr><td>3</td><td>RX (Pixhawk receives)</td><td><b>Pin 8</b> (GPIO14, TXD)</td><td>Lets the Pi ask for message rates.</td></tr>
+<tr><td>4</td><td>CTS</td><td>Not connected</td><td>Flow control not used.</td></tr>
+<tr><td>5</td><td>RTS</td><td>Not connected</td><td>Flow control not used.</td></tr>
+<tr><td>6</td><td>GND</td><td><b>Pin 6</b> (or 9, 14, 20, 25)</td><td>Common ground: without it the Pi can't tell a 1 from a 0.</td></tr>
+</tbody></table></div>
+<p><b>UBEC to the Pi:</b> UBEC 5 V → pin 2 (or 4), UBEC GND → pin 6 (or any GND pin). From your 10-wire strip you use 5 wires: 3 for TELEM2, 2 for power. Insulate the other five ends so they can't touch a pin.</p>
+<div class="note"><b>Splicing tips:</b> solder each joint and cover it with heat-shrink, don't just twist. Keep the DF13 side short and add strain relief (a cable tie to the frame), because the DF13 plug is fragile and vibration breaks crimps. Label the TX and RX wires before you join them. Both sides use 3.3 V logic, so no level shifter is needed.</div>
+
+<h2>Layer 2: bits on the wire (UART, 8N1, 57600 baud)</h2>
+<p>A UART sends one byte as 10 bits: a start bit (low), 8 data bits, a stop bit (high). At 57600 bits per second that is about 5,760 bytes per second, plenty for telemetry (we use well under 1,000 bytes/s). Both ends must agree on the speed: <code>SERIAL2_BAUD = 57</code> on the Pixhawk, <code>57600</code> in our code.</p>
+
+<h2>Layer 3: Linux must hand the pins to our program</h2>
+<p>This is the step people skip, and the wiring does not replace it. The wires get the signal to pins 8 and 10. Linux then decides which part of the system those pins belong to. Out of the box on a Pi 3B:</p>
+<ul>
+<li>The good UART (PL011) is given to the Bluetooth chip. The GPIO pins get the weaker mini-UART, whose speed drifts with the CPU clock.</li>
+<li>A login console (getty) is attached to the serial port. Linux writes a login prompt out of the TX pin, into the Pixhawk, and treats incoming MAVLink bytes as someone typing.</li>
+</ul>
+<div class="plain"><b>In plain words:</b> it is like plugging a network cable into a server whose port is already bound by another service. The cable is fine; the port is taken. Three settings free it: turn off the serial console, set <code>enable_uart=1</code>, and add <code>dtoverlay=disable-bt</code> so the good UART goes to the pins. <code>edge/deploy/pi_setup.sh</code> does all three; it takes a minute and one reboot.</div>
+<pre><code>sudo raspi-config nonint do_serial_cons 1     # no login console on serial
+sudo raspi-config nonint do_serial_hw 0       # keep the UART hardware on
+echo 'enable_uart=1'       | sudo tee -a /boot/firmware/config.txt
+echo 'dtoverlay=disable-bt' | sudo tee -a /boot/firmware/config.txt
+sudo reboot
+ls -l /dev/serial0      # should point to ttyAMA0</code></pre>
+
+<h2>Layer 4: MAVLink packets</h2>
+<p>Each MAVLink 2 message is a small binary packet:</p>
+<div class="tbl"><table>
+<thead><tr><th>Bytes</th><th>Field</th><th>Example (GLOBAL_POSITION_INT)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Start marker</td><td><code>0xFD</code></td></tr>
+<tr><td>1</td><td>Payload length</td><td>28</td></tr>
+<tr><td>2</td><td>Flags</td><td>incompat / compat flags</td></tr>
+<tr><td>1</td><td>Sequence number</td><td>0–255, detects lost packets</td></tr>
+<tr><td>1 + 1</td><td>System ID, component ID</td><td>1, 1 (the autopilot)</td></tr>
+<tr><td>3</td><td>Message ID</td><td>33</td></tr>
+<tr><td>28</td><td>Payload</td><td>lat×10⁷, lon×10⁷, alt mm, relative_alt mm, vx, vy, vz, heading</td></tr>
+<tr><td>2</td><td>Checksum</td><td>CRC; bad packets are dropped</td></tr>
+</tbody></table></div>
+<p>The messages we use: <b>HEARTBEAT</b> (1 Hz: mode, armed), <b>ATTITUDE</b> (roll, pitch, yaw), <b>GLOBAL_POSITION_INT</b> (position, height above home), <b>SYS_STATUS</b> (battery), <b>GPS_RAW_INT</b> (fix type, satellites).</p>
+<div class="note">ArduPilot only streams what is asked for on each port. Our code sends <b>MAV_CMD_SET_MESSAGE_INTERVAL</b> at start-up: ATTITUDE 10 Hz, GLOBAL_POSITION_INT 5 Hz, SYS_STATUS and GPS_RAW_INT 1 Hz.</div>
+
+<h2>Layer 5: our Python (edge/sar_edge/telemetry.py)</h2>
+<pre><code>m = mavutil.mavlink_connection("/dev/serial0", baud=57600, source_component=191)
+m.wait_heartbeat()                      # proves the cable, baud and Linux setup are right
+request_intervals(m)                    # SET_MESSAGE_INTERVAL for the 4 messages
+while True:
+    msg = m.recv_match(blocking=True, timeout=2)   # pymavlink parses bytes -> object
+    if msg.get_type() == "GLOBAL_POSITION_INT":
+        lat, lon = msg.lat / 1e7, msg.lon / 1e7
+        alt_rel = msg.relative_alt / 1000           # mm -> m
+    ...
+    history.append(Telemetry(ts=time.time(), ...))  # last 3 s kept for shutter matching</code></pre>
+<p>The thread only reads. It never sends a mode, arm or RTL command.</p>
+
+<h2>Layer 6: Pi to laptop (Wi-Fi + HTTP)</h2>
+<ul>
+<li>Both join the same 2.4 GHz WPA2 phone hotspot. The phone gives each an IP address (for example 192.168.43.x). Mobile data is not needed for them to talk.</li>
+<li>The laptop finds the Pi by name using mDNS: <code>sardrone.local</code>. If that fails, use the IP from the phone's hotspot screen.</li>
+<li>The Pi runs a FastAPI web server on port 5000. The laptop is the client.</li>
+</ul>
+<pre><code>GET http://sardrone.local:5000/snapshot
+
+HTTP/1.1 200 OK
+Content-Type: image/jpeg
+X-Frame-Id: 18342
+X-Frame-Ts: 1796561611.450
+X-Telemetry: {"ts":1796561611.43,"lat":14.4651,"lon":75.9218,"alt_rel_m":30.0,
+              "roll":0.01,"pitch":-0.05,"yaw":3.14,"battery_v":11.92,"mode":"AUTO",...}
+
+&lt;~40 KB of JPEG bytes&gt;</code></pre>
+
+<h2>Optional link: ground control software over the same Wi-Fi</h2>
+<p>QGroundControl or Mission Planner can see the drone through the Pi if you install mavlink-router there: it copies MAVLink from the serial port to UDP port 14550 on the laptop and to a local port for our code. Not required for our software; useful for watching the flight.</p>
+
+<h2>Test each layer, bottom up</h2>
+<ol>
+<li>Cable: multimeter continuity, TX→pin 10, RX→pin 8, GND→pin 6, pin 1 taped.</li>
+<li>Linux: <code>ls -l /dev/serial0</code> points to <code>ttyAMA0</code>.</li>
+<li>MAVLink: the one-line heartbeat test in the <a href="commands.html#pi">command book</a> prints a HEARTBEAT.</li>
+<li>Service: <code>curl http://localhost:5000/health</code> on the Pi shows telemetry age under 1 s.</li>
+<li>Network: on the laptop, <code>python sar.py check</code> reaches the Pi.</li>
+</ol>
+
+</main>
+</body>
+</html>

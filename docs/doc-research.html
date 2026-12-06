@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research summary · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="doc-research">
+<main class="content">
+<h1>Research summary</h1>
+<p class="lede">What the team's master document describes, what we checked, and what we concluded. Each conclusion links to the page with the detail.</p>
+<h2>What the master document describes</h2>
+<p>A quadcopter flies over a disaster area, streams a downward camera to a laptop, uses AI to spot stranded people, and works out each person's GPS position so rescuers can reach them.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Layer</th><th>What it does</th><th>Plain words</th></tr></thead>
+<tbody>
+<tr><td><b>Pixhawk 2.4.8 + ArduCopter</b></td><td>Sensor fusion, GPS, motor control, FlySky manual override, low-battery Return-to-Launch</td><td>The autopilot. A small dedicated computer whose only job is to keep the aircraft stable and safe.</td></tr>
+<tr><td><b>Raspberry Pi 3B</b></td><td>Reads telemetry from TELEM2 at 57600 baud, captures camera frames into RAM, serves an MJPEG stream on port 5000</td><td>A small Linux computer riding along: the "eyes and radio" of the software, never the pilot.</td></tr>
+<tr><td><b>Mode A</b></td><td>Pi calls Gemini every 3–4 s, sends Telegram alerts</td><td>The Pi sends photos straight to Google's AI over the internet.</td></tr>
+<tr><td><b>Mode B</b></td><td>Pi POSTs a frame every 2.5 s to a FastAPI server on the laptop, which runs YOLO or Gemini</td><td>The Pi sends photos to the laptop, which does the heavy thinking.</td></tr>
+</tbody></table></div>
+<p>It also covers the parts list (F450, 3S 1800 mAh LiPo, 5 V/3 A UBEC, Pi Camera V2), TELEM2 wiring to Pi pins 8/10/6, ArduPilot parameters, hotspot rules, a RAM-only frame buffer, saving frames with confidence ≥ 0.75, a geolocation formula, systemd auto-start, and four guardrails: don't block safety on the network, snapshot telemetry at shutter time, no SD writes for negatives, fly line-of-sight.</p>
+
+<h2>Conclusions</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Question</th><th>Conclusion</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>Mode A or Mode B?</td><td>An improved Mode B: the laptop detects locally on every frame; the Pi only captures, reads telemetry and serves HTTP. A cloud model is optional and checks only new incidents.</td><td><a href="guide-architecture.html">Architecture</a>, <a href="sim-mission.html">Mission sim</a></td></tr>
+<tr><td>Is Grok free?</td><td>No. The xAI API has no free tier (prepaid credits). Not needed: Gemini Flash-Lite on pay-as-you-go is far cheaper per check, and the code caps spend at ₹2,000/month for any provider.</td><td><a href="guide-ai.html">Choosing the AI</a></td></tr>
+<tr><td>Does the Pi serial setup matter with a good cable?</td><td>Yes. On a Pi 3B the GPIO UART is used by Bluetooth and the Linux login console by default. Without <code>pi_setup.sh</code> no MAVLink arrives, however good the wiring.</td><td><a href="guide-connection.html">How the drone connects</a>, <a href="sim-hardware.html">Hardware sim</a></td></tr>
+<tr><td>Is the geolocation formula right?</td><td>Pitch sign is right; roll sign is wrong. Replaced with a rotation-matrix ray model, proven by unit tests.</td><td><a href="sim-geolocation.html">Geolocation sim</a></td></tr>
+<tr><td>Who handles emergencies?</td><td>Only the Pixhawk (ArduPilot failsafes) and the pilot. The Pi never sends flight commands.</td><td><a href="doc-safety.html">Safety</a></td></tr>
+<tr><td>Local storage or Supabase?</td><td>Local SQLite + folders is the source of truth; Supabase is an optional mirror for sharing.</td><td><a href="doc-storage.html">Storage</a></td></tr>
+<tr><td>VS Code Remote-SSH?</td><td>Right outcome, wrong reason. Develop and test on the laptop with fakes; deploy to the Pi with Git; use Remote-SSH only for bench debugging, never in flight.</td><td><a href="doc-review.html#vscode">Review</a></td></tr>
+<tr><td>Build on the Mac or the Windows laptop?</td><td>Develop on the Mac now (already set up), push to GitHub, clone and run on Windows 11. CI tests Windows, macOS and Linux on every push.</td><td><a href="guide-next.html">What to do next</a></td></tr>
+</tbody></table></div>
+
+<h2>How claims were checked</h2>
+<ul>
+<li><b>By running code:</b> the geolocation sign error, the full pipeline (3 of 3 synthetic victims found, 1.6–1.7 m error), the simulated Pixhawk's battery failsafe, the AI budget guard. See <a href="build.html">What is built</a>.</li>
+<li><b>From official docs:</b> ArduPilot, Raspberry Pi, Google and Render documentation.</li>
+<li><b>From independent reports</b> where vendors don't publish numbers (free-tier quotas). These change often; re-check before relying on them.</li>
+</ul>
+<p>Full list on <a href="doc-sources.html">Sources</a>. Nothing here has been tested on the real Pi or in flight yet; see <a href="gaps.html">Known gaps</a>.</p>
+
+</main>
+</body>
+</html>

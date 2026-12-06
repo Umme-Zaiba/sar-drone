@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is built & how to run it · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="build">
+<main class="content">
+<h1>What is built & how to run it</h1>
+<p class="lede">The whole software is in the <code>sar-drone</code> GitHub repository. One launcher, <code>sar.py</code>, runs every mode. Everything below was run on a Mac; CI runs the tests on Windows, macOS and Linux.</p>
+<h2>One launcher, five commands</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Command</th><th>Mode</th><th>What runs</th></tr></thead>
+<tbody>
+<tr><td><code>python sar.py sim</code></td><td><span class="tag sim">Simulation</span></td><td>Simulated Pixhawk (real MAVLink over UDP) + synthetic camera + ground station on one laptop</td></tr>
+<tr><td><code>python sar.py sitl</code></td><td><span class="tag sim">SITL</span></td><td>Same, but telemetry from real ArduPilot SITL on UDP 14551</td></tr>
+<tr><td><code>python sar.py drone</code></td><td>Drone (laptop)</td><td>Ground station talking to the real Pi at <code>SAR_EDGE_URL</code></td></tr>
+<tr><td><code>python sar.py edge</code></td><td>Drone (Pi)</td><td>Edge service by hand; normally systemd runs it</td></tr>
+<tr><td><code>python sar.py check</code></td><td>Any</td><td>Python, packages, settings, and the edge's <code>/health</code></td></tr>
+</tbody></table></div>
+
+<h2>Repository map</h2>
+<pre><code>sar.py                     launcher (sim | sitl | drone | edge | check)
+edge/sar_edge/             runs on the Pi (or the laptop in simulation)
+  config.py                settings from edge/.env
+  camera.py                picamera2 | OpenCV | synthetic camera, newest JPEG in RAM
+  telemetry.py             MAVLink reader (serial or UDP), 3 s history, shutter-time lookup
+  sim_pixhawk.py           simulated Pixhawk: survey flight, battery, failsafes, faults
+  recorder.py              black box ring buffer on the SD card
+  server.py                FastAPI: /stream.mjpg /snapshot /telemetry /health /sim/faults
+edge/deploy/               pi_setup.sh + sar-edge.service (systemd)
+ground/sar_ground/         runs on the laptop
+  config.py                settings from ground/.env
+  worker.py                poll /snapshot → gates → detect → geolocate → cluster → verify → alert
+  detectors.py             colour detector, YOLO
+  verifiers.py             cloud AI check (Gemini / Grok / Groq / OpenAI) + rate limit + ₹ budget
+  geolocation.py           pixel → GPS (rotation-matrix ray model)
+  storage.py               SQLite + image folders + optional Supabase mirror
+  alerts.py                Telegram
+  app.py                   FastAPI: dashboard, history, incidents, sim fault proxy
+  static/                  dashboard.html (Leaflet map), history.html
+ground/supabase/schema.sql optional cloud tables
+tests/                     pytest: geolocation, storage, verifier budget, MAVLink sim
+docs/                      this website (Render static site)
+.github/workflows/ci.yml   tests on Windows, macOS, Linux</code></pre>
+
+<h2>Verified results</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Check</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td><code>python -m pytest -q tests</code></td><td class="good">11 passed (macOS, Python 3.13); CI runs Python 3.12 on Windows, macOS, Linux</td></tr>
+<tr><td><code>python sar.py sim</code>: telemetry path</td><td class="good">Source "mavlink": real MAVLink packets from the simulated Pixhawk via UDP; mode AUTO</td></tr>
+<tr><td>Detection + geolocation</td><td class="good">3 of 3 synthetic victims found; position error 1.6–1.7 m</td></tr>
+<tr><td>Wi-Fi drop fault</td><td class="good">Dashboard link "down", back to "ok" after restore</td></tr>
+<tr><td>Battery fault (10.55 V)</td><td class="good">Simulated Pixhawk switched to RTL</td></tr>
+<tr><td>Flight history</td><td class="good">History rows written; images served (HTTP 200)</td></tr>
+<tr><td>AI budget guard</td><td class="good">Unit test: refuses calls past the ₹ cap; survives restart</td></tr>
+<tr><td>Ruff lint + format</td><td class="good">Clean</td></tr>
+</tbody></table></div>
+<p>Not yet run: real Pi, real Pixhawk, SITL mode, Windows by hand, cloud AI / Telegram / Supabase with real keys. See <a href="gaps.html">Known gaps</a>.</p>
+
+<h2>Dashboard tour</h2>
+<ul>
+<li><b>Top bar:</b> SIMULATION or DRONE pill, link status, flight id, frames analysed, AI status and ₹ spent.</li>
+<li><b>Live video and telemetry:</b> the drone's MJPEG stream, telemetry (battery, GPS, mode, altitude) and counts of frames skipped by each safety gate.</li>
+<li><b>Map:</b> drone position and track; pins for incidents.</li>
+<li><b>Incident list:</b> photo, sightings count, verifier answer, and Confirm / Dismiss / Rescued buttons.</li>
+<li><b>Simulation controls</b> (simulation only): Wi-Fi drop, telemetry loss, GPS loss, camera freeze, battery drain.</li>
+<li><b>Flight history</b> (<code>/history</code>): every flight with a grid of saved frames.</li>
+</ul>
+
+</main>
+</body>
+</html>

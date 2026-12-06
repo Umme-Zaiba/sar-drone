@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission + software simulator · SAR Drone Docs</title>
+<meta name="description" content="SAR quadcopter software guide, documentation, simulators and Windows command book.">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/terms.js" defer></script>
+<script src="assets/site.js" defer></script>
+<script src="assets/sims.js" defer></script>
+</head>
+<body data-page="sim-mission">
+<main class="content">
+<h1>Mission + software simulator</h1>
+<p class="lede">A drone flies a lawnmower survey over three orange "victims". The <b>Flight</b> log shows the aircraft; the <b>Software log</b> shows what the code does at the same moment: HTTP requests, files written, SQL rows. Break things with the buttons and watch both sides react.</p>
+<div class="grid2">
+ <div class="fig panel" style="min-height:420px;padding:0"><canvas id="mc" aria-label="Top-down mission simulation"></canvas></div>
+ <div class="panel">
+  <div class="btns">
+   <button class="btn on" id="mHyb">Our design</button><button class="btn" id="mA">Doc "Mode A"</button>
+   <button class="btn" id="mReset">Restart</button>
+   <label class="btn" style="display:flex;align-items:center;gap:6px">Speed <select id="mSpd" style="width:auto;padding:4px"><option>1</option><option selected>4</option><option>10</option></select>×</label>
+  </div>
+  <div class="btns">
+   <button class="btn" id="mWifi">Cut Wi-Fi</button><button class="btn" id="mUart">Unplug TELEM2</button><button class="btn" id="mGps">Lose GPS</button><button class="btn" id="mBatt">Drain battery</button>
+   <label class="btn" style="display:flex;align-items:center;gap:6px">AI quota <input id="mQuota" type="number" min="1" value="20" style="width:5em;padding:4px"></label>
+  </div>
+  <div class="readout" id="mOut"></div>
+  <h3>Flight</h3>
+  <div class="log" id="mLog" aria-live="polite"></div>
+ </div>
+</div>
+<h2>Software log</h2>
+<p>Each line is something the real code does: <code>ground/sar_ground/worker.py</code> polling <code>/snapshot</code>, <code>storage.py</code> writing files and rows, the gates refusing bad frames. Grey lines are routine history writes.</p>
+<div class="log" id="swLog" style="height:260px"></div>
+
+<h2>Things to try</h2>
+<ol>
+<li><b>Cut Wi-Fi</b> while a victim is under the drone. The drone keeps flying (the Pixhawk and RC don't need Wi-Fi), the software logs timeouts, and "Missed sightings" goes up. The Pi's black box keeps recording, so the frames can be replayed later.</li>
+<li><b>Unplug TELEM2</b>. Frames still arrive but telemetry is stale, so the gate refuses to place pins. A wrong pin is worse than no pin.</li>
+<li><b>Lose GPS</b>. The Pixhawk lands by itself (EKF failsafe). Software only stops geolocating.</li>
+<li><b>Drain battery</b>. At 10.6 V the Pixhawk switches to RTL. The software never commands the aircraft; it only shows the warning.</li>
+<li>Switch to <b>Doc "Mode A"</b> (Pi sends every frame to the cloud every 3.5 s) with a quota of 20 and watch detection stop when the quota runs out.</li>
+</ol>
+<div class="note"><b>Want the real thing?</b> This page is a JavaScript model. <code>python sar.py sim</code> runs the actual Python code with a simulated Pixhawk speaking real MAVLink, and the dashboard has the same fault buttons. See <a href="guide-modes.html">Simulation mode vs drone mode</a>.</div>
+
+</main>
+</body>
+</html>
