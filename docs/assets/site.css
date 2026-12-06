@@ -43,17 +43,17 @@ body[data-app]{background:#0f1214;color:#e6e8ea}
 .ctrl input[type=url]{min-width:280px;cursor:text}
 .ctrl .lbl{color:#9aa3ad;font-size:14px;margin-left:6px}
 .appconsole{max-width:1400px;margin:0 auto;padding:8px 16px 40px}
-.steps{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:none}
-.steps li{background:#171b1f;border:1px solid #2a3036;border-radius:10px;padding:12px 14px;max-width:none}
-.steps li b{display:block;color:#fff;margin-bottom:2px}
-.steps li span{color:#b5bcc4;font-size:14px;line-height:1.45;display:block}
-.steps li a{font-size:14px}
-.steps .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ff6a26;color:#111;font-size:13px;font-weight:700;margin-right:6px}
+.hwsteps{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:none}
+.hwsteps li{background:#171b1f;border:1px solid #2a3036;border-radius:10px;padding:12px 14px;max-width:none}
+.hwsteps li b{display:block;color:#fff;margin-bottom:2px}
+.hwsteps li span{color:#b5bcc4;font-size:14px;line-height:1.45;display:block}
+.hwsteps li a{font-size:14px}
+.hwsteps .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ff6a26;color:#111;font-size:13px;font-weight:700;margin-right:6px}
 .connmsg{border-radius:8px;padding:10px 14px;margin:8px 0;font-size:15px;max-width:110ch}
 .connmsg.ok{background:#0d2a15;border:1px solid #0aac23}
 .connmsg.bad{background:#2c1212;border:1px solid #dc3c3d}
 .connmsg.idle{background:#171b1f;border:1px solid #2a3036;color:#b5bcc4}
-@media (max-width:900px){.steps{grid-template-columns:1fr}}
+@media (max-width:900px){.hwsteps{grid-template-columns:1fr}}
 @media (max-width:640px){.apptabs{gap:8px;padding:0 8px}.apptabs .brand span,.apptabs .gh{display:none}.apptabs nav a{padding:0 10px}}
 aside.side{background:var(--side);border-right:1px solid var(--line);position:sticky;top:50px;height:calc(100vh - 50px);overflow-y:auto;padding:18px 14px 30px}
 .brand{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--ink);font-weight:700;font-size:17px;margin:0 6px 14px}
