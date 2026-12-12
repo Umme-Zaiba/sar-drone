@@ -1,0 +1,645 @@
+/* SAR Analysis view. Colours come only from brand.css (--sar-*), so light/dark just work. */
+.sara {
+  color: var(--sar-fg);
+  font-family: var(--sar-font);
+  font-size: 15px;
+  line-height: 1.5;
+  display: grid;
+  gap: 16px;
+}
+.sara *,
+.sara *::before,
+.sara *::after {
+  box-sizing: border-box;
+}
+.sara h1,
+.sara h2,
+.sara h3,
+.sara p {
+  margin: 0;
+}
+.sara .card {
+  background: var(--sar-card);
+  border: 1px solid var(--sar-border);
+  border-radius: var(--sar-radius);
+  box-shadow: var(--sar-shadow);
+  padding: 18px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.sara .card h2 {
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+.sara .card h2 small {
+  font-weight: 400;
+  color: var(--sar-muted);
+  font-size: 13px;
+}
+.sara .btn {
+  appearance: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: calc(var(--sar-radius) - 2px);
+  border: 1px solid var(--sar-border-strong);
+  background: var(--sar-card);
+  color: var(--sar-fg);
+  text-decoration: none;
+  cursor: pointer;
+}
+.sara .btn:hover {
+  background: var(--sar-bg-subtle);
+}
+.sara .btn.primary {
+  background: var(--sar-accent);
+  border-color: var(--sar-accent);
+  color: var(--sar-accent-fg);
+}
+.sara .btn.primary:hover {
+  background: var(--sar-accent-hover);
+}
+.sara .btn[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--sar-fg);
+}
+.sara :focus-visible {
+  outline: 2px solid var(--sar-accent);
+  outline-offset: 2px;
+}
+
+/* header + source switch */
+.sara-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.sara-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.sara-sub {
+  color: var(--sar-muted);
+}
+.sara-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--sar-radius);
+  background: var(--sar-bg-subtle);
+  border: 1px solid var(--sar-border);
+}
+.sara-seg button {
+  appearance: none;
+  font: inherit;
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--sar-muted);
+  padding: 6px 14px;
+  min-height: 34px;
+  border-radius: calc(var(--sar-radius) - 3px);
+  cursor: pointer;
+}
+.sara-seg button[aria-pressed='true'] {
+  background: var(--sar-card);
+  color: var(--sar-fg);
+  box-shadow: var(--sar-shadow);
+  font-weight: 600;
+}
+.sara-seg button.off::after {
+  content: ' · off';
+  color: var(--sar-muted);
+  font-weight: 400;
+}
+
+/* summary tiles */
+.sara-sum {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.sara-tile {
+  background: var(--sar-card);
+  border: 1px solid var(--sar-border);
+  border-radius: var(--sar-radius);
+  padding: 14px 16px;
+  display: grid;
+  gap: 2px;
+}
+.sara-tile span {
+  font-size: 13px;
+  color: var(--sar-muted);
+}
+.sara-tile b {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.sara-tile:nth-child(2) b {
+  color: var(--sar-accent);
+}
+.sara-empty {
+  color: var(--sar-muted);
+  padding: 14px 16px;
+  border: 1px dashed var(--sar-border-strong);
+  border-radius: var(--sar-radius);
+  grid-column: 1 / -1;
+}
+
+/* layout */
+.sara-body {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.sara-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.sara-d-main {
+  display: contents;
+}
+.sara-decision {
+  grid-column: 1 / -1;
+}
+.sara-d-photos {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.sara-d-main > .sara-empty {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1100px) {
+  .sara-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .sara-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ranked list */
+.sara-h2,
+.sara-h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sar-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+.sara-list ol,
+.sara-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sara-list ol {
+  display: grid;
+  gap: 8px;
+}
+.sara-item {
+  appearance: none;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 12px 16px;
+  background: var(--sar-card);
+  color: var(--sar-fg);
+  border: 1px solid var(--sar-border);
+  border-left: 4px solid var(--sar-border-strong);
+  border-radius: var(--sar-radius);
+  cursor: pointer;
+}
+.sara-item:hover {
+  border-color: var(--sar-border-strong);
+}
+.sara-item[aria-current='true'] {
+  background: var(--sar-accent-soft);
+  border-color: var(--sar-accent-line);
+}
+.sara-item.tone-danger {
+  border-left-color: var(--sar-danger);
+}
+.sara-item.tone-accent {
+  border-left-color: var(--sar-accent);
+}
+.sara-item.tone-warn {
+  border-left-color: var(--sar-warn);
+}
+.sara-item.tone-ok {
+  border-left-color: var(--sar-ok);
+}
+.sara-item-top {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sara-item-desc {
+  color: var(--sar-fg-2);
+  font-size: 14px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.sara-item-meta {
+  font-size: 12.5px;
+  color: var(--sar-muted);
+  font-variant-numeric: tabular-nums;
+}
+.sara-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--sar-border);
+  color: var(--sar-fg-2);
+  background: var(--sar-bg-subtle);
+  white-space: nowrap;
+}
+.sara-pill.tone-danger {
+  color: var(--sar-danger);
+  background: var(--sar-danger-soft);
+  border-color: var(--sar-danger-line);
+}
+.sara-pill.tone-accent {
+  color: var(--sar-accent);
+  background: var(--sar-accent-soft);
+  border-color: var(--sar-accent-line);
+}
+.sara-pill.tone-warn {
+  color: var(--sar-warn);
+}
+.sara-pill.tone-ok {
+  color: var(--sar-ok);
+}
+
+/* decision */
+.sara-decision.tone-danger {
+  border-color: var(--sar-danger-line);
+  box-shadow:
+    inset 4px 0 0 var(--sar-danger),
+    var(--sar-shadow);
+}
+.sara-decision.tone-accent {
+  box-shadow:
+    inset 4px 0 0 var(--sar-accent),
+    var(--sar-shadow);
+}
+.sara-decision.tone-warn {
+  box-shadow:
+    inset 4px 0 0 var(--sar-warn),
+    var(--sar-shadow);
+}
+.sara-dec-top {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+}
+.sara-k {
+  font-size: 13px;
+  color: var(--sar-muted);
+}
+.sara-action {
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+.tone-danger .sara-action {
+  color: var(--sar-danger);
+}
+.sara-reason {
+  color: var(--sar-fg-2);
+}
+.sara-score {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  flex: none;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.sara-score svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.sara-score circle {
+  fill: none;
+  stroke-width: 3.2;
+}
+.sara-score .trk {
+  stroke: var(--sar-border);
+}
+.sara-score .val {
+  stroke: var(--sar-accent);
+  stroke-linecap: round;
+}
+.tone-danger .sara-score .val {
+  stroke: var(--sar-danger);
+}
+.tone-muted .sara-score .val {
+  stroke: var(--sar-muted);
+}
+.sara-score b {
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.sara-score span {
+  font-size: 11px;
+  color: var(--sar-muted);
+}
+.sara-status,
+.sara-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sara-why summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sar-fg-2);
+  padding: 4px 0;
+}
+.sara-why[open] summary {
+  margin-bottom: 8px;
+}
+.sara-factors {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.sara-factors th,
+.sara-factors td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--sar-border);
+  vertical-align: top;
+  text-align: left;
+}
+.sara-factors th {
+  font-weight: 500;
+}
+.sara-factors th small {
+  display: block;
+  font-weight: 400;
+  color: var(--sar-muted);
+  font-size: 12.5px;
+}
+.sara-pts {
+  text-align: right !important;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  width: 120px;
+}
+.sara-bar {
+  display: inline-block;
+  vertical-align: middle;
+  height: 6px;
+  width: calc(var(--w) * 0.6);
+  max-width: 60px;
+  margin-right: 8px;
+  border-radius: 3px;
+  background: var(--sar-accent);
+}
+.sara-pts.neg {
+  color: var(--sar-danger);
+}
+.sara-pts.neg .sara-bar {
+  background: var(--sar-danger);
+}
+.sara-note {
+  font-size: 13px;
+  color: var(--sar-muted);
+}
+ul.sara-note {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.sara code {
+  font-family: var(--sar-mono);
+  font-size: 0.92em;
+}
+
+/* state of the person */
+.sara-desc {
+  font-size: 15px;
+  color: var(--sar-fg);
+}
+.sara-facts {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+.sara-fact {
+  padding: 9px 0;
+  border-top: 1px solid var(--sar-border);
+  display: grid;
+  gap: 2px;
+}
+.sara-fact dt {
+  font-size: 13px;
+  color: var(--sar-muted);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sara-fact dd {
+  margin: 0;
+  font-weight: 500;
+}
+.sara-fact dd small {
+  display: block;
+  font-weight: 400;
+  color: var(--sar-muted);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+.sara-fact.unk dd {
+  color: var(--sar-muted);
+  font-weight: 400;
+  font-style: italic;
+}
+.sara-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--sar-border-strong);
+  color: var(--sar-fg-2);
+  cursor: help;
+  font-style: normal;
+}
+.sara-tag.t-ai {
+  border-style: dashed;
+}
+.sara-tag.t-measured {
+  background: var(--sar-fg);
+  color: var(--sar-bg);
+  border-color: var(--sar-fg);
+}
+.sara-tag.t-estimate {
+  color: var(--sar-warn);
+  border-color: currentColor;
+}
+
+/* coordinates + map */
+.sara-coord {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.sara-coord span {
+  font-size: 12px;
+  color: var(--sar-muted);
+  width: 56px;
+}
+.sara-coord code {
+  font-size: 17px;
+  font-weight: 600;
+  word-break: break-all;
+  user-select: all;
+}
+.sara-radius {
+  font-size: 15px;
+}
+.sara-map {
+  height: 260px;
+  border-radius: var(--sar-radius);
+  border: 1px solid var(--sar-border);
+  overflow: hidden;
+  background: var(--sar-bg-subtle);
+}
+.sara .sara-tiles {
+  filter: var(--sar-map-filter);
+}
+.sara .sara-circle {
+  stroke: var(--sar-accent);
+  fill: var(--sar-accent);
+  fill-opacity: 0.15;
+}
+.sara .sara-pt {
+  stroke: var(--sar-fg);
+  fill: var(--sar-card);
+  fill-opacity: 1;
+}
+.sara .sara-center {
+  stroke: var(--sar-card);
+  fill: var(--sar-danger);
+  fill-opacity: 1;
+}
+
+/* photos */
+.sara-photo {
+  position: relative;
+  margin: 0;
+  max-width: 720px;
+  border-radius: var(--sar-radius);
+  overflow: hidden;
+  background: var(--sar-bg-subtle);
+  line-height: 0;
+}
+.sara-photo img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sara-box {
+  position: absolute;
+  border: 2px solid var(--sar-accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.18);
+  border-radius: 2px;
+  margin: -4px;
+  padding: 4px;
+  box-sizing: content-box;
+}
+.sara-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.sara-strip button {
+  appearance: none;
+  font: inherit;
+  padding: 0;
+  width: 112px;
+  flex: none;
+  border: 1px solid var(--sar-border);
+  border-radius: calc(var(--sar-radius) - 2px);
+  background: var(--sar-card);
+  color: var(--sar-fg-2);
+  overflow: hidden;
+  cursor: pointer;
+  display: grid;
+}
+.sara-strip button[aria-pressed='true'] {
+  border-color: var(--sar-accent);
+  box-shadow: 0 0 0 1px var(--sar-accent);
+}
+.sara-strip img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+.sara-strip span {
+  font-size: 11.5px;
+  padding: 3px 6px;
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .sara .card {
+    padding: 14px;
+  }
+  .sara-dec-top {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+  .sara-action {
+    font-size: 21px !important;
+  }
+  .sara-pts {
+    width: auto;
+  }
+  .sara-bar {
+    display: none;
+  }
+  .sara-title {
+    font-size: 22px;
+  }
+}

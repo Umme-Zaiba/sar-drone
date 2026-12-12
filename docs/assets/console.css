@@ -1,27 +1,27 @@
 /* SAR console: shared by the ground-station dashboard and the docs Simulation / Live drone pages.
    Canonical copy: ground/sar_ground/static/console.css (docs/assets/console.css must match).
-   Look: shadcn "zinc" greys. The only colour is red, kept for "person found" and "connection lost". */
+   Colours come from brand.css (--sar-*, light + dark); the fallbacks keep it usable without it.
+   Neutral greys, signal orange for primary actions, red only for "person found" / "connection lost". */
 .sarc {
-  --bg: #ffffff;
-  --fg: #09090b;
-  --muted: #f4f4f5;
-  --muted-fg: #71717a;
-  --border: #e4e4e7;
-  --card: #ffffff;
-  --primary: #18181b;
-  --primary-fg: #fafafa;
-  --ring: #a1a1aa;
-  --red: #dc2626;
-  --radius: 8px;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --bg: var(--sar-card, #ffffff);
+  --fg: var(--sar-fg, #09090b);
+  --muted: var(--sar-bg-subtle, #f4f4f5);
+  --muted-fg: var(--sar-muted, #71717a);
+  --border: var(--sar-border, #e4e4e7);
+  --card: var(--sar-card, #ffffff);
+  --primary: var(--sar-fg, #18181b);
+  --primary-fg: var(--sar-bg, #fafafa);
+  --accent: var(--sar-accent, #e2570f);
+  --accent-hover: var(--sar-accent-hover, #c94b0b);
+  --accent-fg: var(--sar-accent-fg, #ffffff);
+  --ring: var(--sar-border-strong, #a1a1aa);
+  --red: var(--sar-danger, #dc2626);
+  --red-soft: var(--sar-danger-soft, #fef2f2);
+  --radius: var(--sar-radius, 8px);
+  --shadow: var(--sar-shadow, 0 1px 2px rgba(0, 0, 0, 0.05));
+  --shadow-lg: var(--sar-shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.12));
   --fs: 16px;
-  font:
-    400 var(--fs) / 1.5 Geist,
-    Inter,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  font: 400 var(--fs) / 1.5 var(--sar-font, Geist, Inter, system-ui, -apple-system, sans-serif);
   color: var(--fg);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -102,17 +102,25 @@
 .sarc .btn:hover {
   background: var(--muted);
 }
-.sarc button.on,
-.sarc button.primary,
-.sarc .btn.primary {
+.sarc button.on {
   background: var(--primary);
   color: var(--primary-fg);
   border-color: var(--primary);
 }
-.sarc button.on:hover,
+.sarc button.on:hover {
+  background: var(--primary);
+  opacity: 0.88;
+}
+.sarc button.primary,
+.sarc .btn.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
 .sarc button.primary:hover,
 .sarc .btn.primary:hover {
-  background: #27272a;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .sarc button.ghost {
   border-color: transparent;
@@ -239,7 +247,7 @@
 .sarc .badge.new {
   border-color: var(--red);
   color: var(--red);
-  background: #fff;
+  background: var(--bg);
 }
 .sarc .badge.confirmed {
   background: var(--primary);
@@ -260,6 +268,7 @@
   scrollbar-width: none;
 }
 .sarc .tabs button {
+  flex: none; /* scroll sideways on phones instead of squashing labels together */
   border: 0;
   box-shadow: none;
   background: transparent;
@@ -274,6 +283,8 @@
 .sarc .tabs button.on {
   background: var(--muted);
   color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  border-radius: var(--radius) var(--radius) 2px 2px;
 }
 .sarc .count {
   margin-left: 6px;
@@ -377,7 +388,7 @@
   background: var(--muted);
 }
 .sarc .leaflet-tile-pane {
-  filter: grayscale(1) contrast(1.05) brightness(1.03);
+  filter: var(--sar-map-filter, grayscale(1) contrast(1.05) brightness(1.03));
 }
 .sarc .leaflet-tooltip {
   font:
@@ -553,7 +564,7 @@
   left: -2px;
   top: -24px;
   background: var(--fg);
-  color: #fff;
+  color: var(--bg);
   font:
     700 12px/1 Geist,
     Inter,
@@ -630,11 +641,11 @@
   text-align: center;
 }
 .sarc .act.alert {
-  background: #fef2f2;
+  background: var(--red-soft);
 }
 .sarc .act.alert .lv,
 .sarc .act.alert .tx {
-  color: #991b1b;
+  color: var(--red);
   font-weight: 600;
 }
 .sarc .act.problem .lv {
@@ -780,7 +791,7 @@
   color: var(--muted-fg);
 }
 .sarc .log tr.alert td {
-  background: #fef2f2;
+  background: var(--red-soft);
 }
 .sarc .lvb {
   display: inline-block;
@@ -832,7 +843,7 @@
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
   padding: 12px 14px;
   animation: sarc-in 0.2s ease-out;
 }
@@ -870,7 +881,7 @@
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-lg);
   color: var(--fg);
   background: var(--bg);
 }

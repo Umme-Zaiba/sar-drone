@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "docs-src" / "chapters"
 
 NAV = [
-    ("Start", ["home"]),
+    ("Start", ["overview", "research"]),
     (
         "Software guide",
         [
@@ -46,7 +46,7 @@ NAV = [
     ("The software", ["build", "gaps"]),
     ("Reference", ["terms"]),
 ]
-FILE_OF = {"home": "index"}  # chapter id -> its old file name, when different
+FILE_OF = {"overview": "index"}  # chapter id -> its old file name, when different
 # ids that the page scripts (hw.js, sims.js, terms) look up: never prefix these
 JS_IDS = set(
     "gAlt gAltO gFrame gOut gPitch gPitchO gPlot gRoll gRollO gTgt gYaw gYawO hwBlock hwBoot "
@@ -59,7 +59,7 @@ def load() -> dict[str, dict]:
     for f in SRC.glob("*.html"):
         first, body = f.read_text(encoding="utf-8").split("\n", 1)
         m = re.match(r"<!--\s*(\S+)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*-->", first)
-        cid = "home" if m.group(1) == "index" else m.group(1)
+        cid = "overview" if m.group(1) == "index" else m.group(1)
         flags = {x.strip() for x in m.group(3).split(",") if x.strip()}
         chapters[cid] = {"title": m.group(2), "flags": flags, "body": body}
     return chapters
@@ -71,15 +71,17 @@ def rewrite(cid: str, body: str, known: set[str]) -> str:
     def href(m: re.Match) -> str:
         url = m.group(1)
         if url in ("app-sim.html", "sim-mission.html") or url.startswith("app-sim.html#"):
-            return 'href="#sim"'
-        if url.startswith("app-drone.html"):
-            return 'href="drone.html"'
-        if url.startswith("#") and len(url) > 1:
-            return f'href="#{cid}--{url[1:]}"'
+            return 'href="#/sim"'
+        if url.startswith(("app-drone.html", "drone.html")):
+            return 'href="#/live"'
+        if url.startswith("#") and len(url) > 1 and not url.startswith("#/"):
+            return f'href="#/docs/{cid}/{url[1:]}"'
         mm = re.fullmatch(r"([a-z0-9-]+)\.html(?:#(.+))?", url)
         if mm and mm.group(1) in files:
             target = files[mm.group(1)]
-            return f'href="#{target}--{mm.group(2)}"' if mm.group(2) else f'href="#{target}"'
+            if mm.group(2):
+                return f'href="#/docs/{target}/{mm.group(2)}"'
+            return f'href="#/docs/{target}"'
         return m.group(0)
 
     body = re.sub(r'href="([^"]*)"', href, body)
@@ -113,7 +115,8 @@ def page(chapters: dict[str, dict]) -> str:
     nav = "".join(
         f"<h4>{html.escape(group)}</h4>"
         + "".join(
-            f'<a class="nav" href="#{c}" data-ch="{c}">{html.escape(chapters[c]["title"])}</a>'
+            f'<a class="nav" href="#/docs/{c}" data-ch="{c}">'
+            f"{html.escape(chapters[c]['title'])}</a>"
             for c in ids
         )
         for group, ids in NAV
@@ -127,22 +130,30 @@ def page(chapters: dict[str, dict]) -> str:
         nxt = order[i + 1] if i + 1 < len(order) else None
         pager = '<nav class="pager" aria-label="Previous and next chapter">'
         pager += (
-            f'<a href="#{prev}"><small>Previous</small>{html.escape(chapters[prev]["title"])}</a>'
+            f'<a href="#/docs/{prev}"><small>Previous</small>'
+            f"{html.escape(chapters[prev]['title'])}</a>"
             if prev
             else "<span></span>"
         )
         if nxt:
             pager += (
-                f'<a href="#{nxt}" class="next"><small>Next</small>'
+                f'<a href="#/docs/{nxt}" class="next"><small>Next</small>'
                 f"{html.escape(chapters[nxt]['title'])}</a>"
             )
         pager += "</nav>"
-        crumb = f'<div class="crumb">{html.escape(group_of[c])}</div>' if c != "home" else ""
+        crumb = f'<div class="crumb">{html.escape(group_of[c])}</div>' if c != "overview" else ""
         arts.append(
             f'<article class="chapter" data-ch="{c}"{attrs} hidden>\n{crumb}'
             f"{rewrite(c, ch['body'], known).strip()}\n{pager}\n</article>"
         )
-    return TEMPLATE.replace("{{NAV}}", nav).replace("{{CHAPTERS}}", "\n".join(arts))
+    live = (ROOT / "docs-src" / "live.html").read_text(encoding="utf-8")
+    live = re.sub(r'href="index\.html#([a-z0-9-]+)--([^"]+)"', r'href="#/docs/\1/\2"', live)
+    live = re.sub(r'href="index\.html#([a-z0-9-]+)"', r'href="#/docs/\1"', live)
+    return (
+        TEMPLATE.replace("{{NAV}}", nav)
+        .replace("{{CHAPTERS}}", "\n".join(arts))
+        .replace("{{LIVE}}", live.strip())
+    )
 
 
 def redirect(target: str, title: str) -> str:
@@ -160,11 +171,12 @@ def build(out: Path) -> dict[str, str]:
     chapters = load()
     files = {"index.html": page(chapters)}
     for c, ch in chapters.items():
-        if c != "home":
-            files[f"{FILE_OF.get(c, c)}.html"] = redirect(f"index.html#{c}", ch["title"])
-    files["app-sim.html"] = redirect("index.html#sim", "Simulation")
-    files["sim-mission.html"] = redirect("index.html#sim", "Simulation")
-    files["app-drone.html"] = redirect("drone.html", "Live drone")
+        if c != "overview":
+            files[f"{FILE_OF.get(c, c)}.html"] = redirect(f"index.html#/docs/{c}", ch["title"])
+    files["app-sim.html"] = redirect("index.html#/sim", "Simulation")
+    files["sim-mission.html"] = redirect("index.html#/sim", "Simulation")
+    files["app-drone.html"] = redirect("index.html#/live", "Live drone")
+    files["drone.html"] = redirect("index.html#/live", "Live drone")
     for name, text in files.items():
         (out / name).write_text(text, encoding="utf-8")
     return files

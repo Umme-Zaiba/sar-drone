@@ -1,0 +1,109 @@
+<!-- research | Research: what drones really tell rescuers |  -->
+<h1>Research: what drones really tell rescuers</h1>
+<p class="lede">What real search teams get from drones, how good person detection really is, what you can and cannot say about a person's condition from the air, and how to show confidence and coordinates honestly. Every number has a source link. Where a source could only be read as an abstract or a search snippet, it says so.</p>
+<div class="note"><b>How to read this chapter.</b> <b>Established</b> means a peer-reviewed or official source we read directly. <b>Uncertain</b> means a preprint, vendor figure, snippet-only source, or our own calculation. Research checked in December 2026. This is not legal or medical advice.</div>
+
+<h2>Your hardware, and what it decides</h2>
+<p>The software was chosen around exactly these parts. Nothing below needs anything you don't have.</p>
+<div class="tbl"><table class="stack"><thead><tr><th>Part you have</th><th>What it means for the software</th><th>Source</th></tr></thead><tbody>
+<tr><td>F450 frame, 4 × A2212 1000 KV motors, 30 A ESCs, 3S 1800 mAh LiPo</td><td>Short flights. Rule of thumb: minutes ≈ capacity (Ah) ÷ average current (A) × 60, so 1.8 Ah at 10–16 A is about 7–11 min <i>before</i> keeping a reserve. Plan 5–6 min search legs and measure your real current with the power module.</td><td><a href="https://oscarliang.com/how-to-choose-battery-for-quadcopter-multicopter/" target="_blank" rel="noopener">Oscar Liang</a>, <a href="https://discuss.ardupilot.org/t/typical-flight-time-and-tips-to-extend-it/69659" target="_blank" rel="noopener">ArduPilot forum</a> (uncertain: no measured F450 + 1800 mAh figure exists)</td></tr>
+<tr><td>Pixhawk 2.4.8 + ArduPilot, power module</td><td>The Pixhawk is the only pilot. The Pi only <i>reads</i> MAVLink. Battery failsafe needs the power module calibrated.</td><td><a href="https://ardupilot.org/copter/docs/failsafe-battery.html" target="_blank" rel="noopener">ArduPilot battery failsafe</a></td></tr>
+<tr><td>NEO-7M GPS with compass</td><td>u-blox rates the NEO-7 at 2.5 m CEP (half of fixes within 2.5 m, open sky), 2.0 m with SBAS. Analysis uses 2.5 m as the default GPS error.</td><td><a href="https://content.u-blox.com/sites/default/files/products/documents/NEO-7_ProductSummary_(UBX-13003342).pdf" target="_blank" rel="noopener">u-blox NEO-7 product summary</a></td></tr>
+<tr><td>Raspberry Pi Camera Module 2 (RGB only)</td><td>Daylight only. At 30 m one pixel is about 1.1 cm at full 3280 × 2464 resolution, 2.8 cm at 1280 × 720, 5.7 cm at 640 × 480. No thermal camera, so night and dense canopy are out of scope.</td><td><a href="https://www.raspberrypi.com/documentation/accessories/camera.html" target="_blank" rel="noopener">Raspberry Pi camera docs</a> (pixel sizes are our calculation)</td></tr>
+<tr><td>Raspberry Pi 3B (1 GB RAM), UBEC</td><td>Detection runs on the laptop, not the Pi. Ultralytics only says the Pi 3 is "expected to work" and publishes no Pi 3 speed. Desktop OS works; Lite leaves more RAM.</td><td><a href="https://docs.ultralytics.com/guides/raspberry-pi/" target="_blank" rel="noopener">Ultralytics Raspberry Pi guide</a></td></tr>
+<tr><td>FlySky FS-i6 + FS-iA6B receiver</td><td>Your manual control and safety net. Set the receiver failsafe so a lost signal makes ArduPilot do RTL. The radio and the Wi-Fi both use 2.4 GHz, so keep antennas apart.</td><td><a href="https://ardupilot.org/copter/docs/radio-failsafe.html" target="_blank" rel="noopener">ArduPilot radio failsafe</a></td></tr>
+<tr><td>Phone hotspot (Wi-Fi)</td><td>The only data link: no telemetry radio. Range was not found in any source; test it on the ground first. If the link drops, the drone keeps flying its mission and the laptop shows "connection lost".</td><td><a href="https://ardupilot.org/copter/docs/gcs-failsafe.html" target="_blank" rel="noopener">ArduPilot GCS failsafe</a> (uncertain: no range data)</td></tr>
+</tbody></table></div>
+
+<h2>What real search teams get from drones</h2>
+<p><b>Established.</b> Real teams treat a drone "find" as a point on a map that a person must check, not as an automatic answer.</p>
+<ul>
+<li><b>UK Mountain Rescue (MREW).</b> The search area is split into sectors; a drone flies a terrain-following grid that photographs each spot 6–9 times; images are checked on a laptop for colour anomalies; ground teams go to the computed coordinates. A 500 m × 500 m grid takes about 15–20 min. Glencoe, late 2023: a walker missing 10 days was found on the first flight, and a second drone confirmed the spot. <a href="https://ww3.rics.org/uk/en/journals/land-journal/drone-use-mountain-rescue.html" target="_blank" rel="noopener">RICS Land Journal, 2024</a></li>
+<li><b>A real search where automatic detection did not help (Japan, 2023).</b> 98.9 GB of footage became 18,759 frames. Detectors flagged 1,377–5,234 candidate images, all checked by hand; 4 went to ground teams and none showed a person. False alarms were tree limbs, rocks and bushes. <a href="https://ar5iv.arxiv.org/html/2307.14527" target="_blank" rel="noopener">Manzini &amp; Murphy, arXiv</a> (uncertain: preprint)</li>
+<li><b>Drones vs ground teams.</b> Snow trial: drones covered a wider area faster (<a href="https://pubmed.ncbi.nlm.nih.gov/28928001/" target="_blank" rel="noopener">Karaca et al. 2018</a>). River simulation: about 22,640 m²/min with a drone vs 3,091 m²/min on foot (<a href="https://aminer.org/pub/6326f65b90e50fcafdce16e0/simulation-based-drone-assisted-search-operations-in-a-river" target="_blank" rel="noopener">Wilderness &amp; Environmental Medicine 2022</a>). A DJI co-authored test: 23 of 30 drone teams found the victim vs 17 of 20 ground teams; faster but less often (<a href="https://enterprise-insights.dji.com/en/en/learning-center/drone-efficacy-report-sar" target="_blank" rel="noopener">vendor data</a>).</li>
+<li><b>India.</b> In Wayanad (2024) drone photos were stitched into maps and combined with last phone locations to direct teams; an Army thermal signal led to a dig that found no one (<a href="https://onmanorama.com/news/kerala/2024/08/02/wayanad-landslide-mundakkai-chooralmala-bailey-bridge-search-rescue-death-toll-live.html" target="_blank" rel="noopener">Onmanorama</a>, <a href="https://ndrf.gov.in/en/node/90463" target="_blank" rel="noopener">NDRF</a>). No PIB, NDRF or NDMA source we found says a drone itself detected a person.</li>
+</ul>
+<p><b>What a find report contains.</b> In practice: a map point (MRMap in the UK, CalTopo/SARTopo in the US), with radio as the fallback for reading out coordinates. No agency standard for a drone find report was found, so this software's fields (photo, time, coordinates, error radius, status) are our design.</p>
+
+<h2>How good is person detection from the air?</h2>
+<div class="tbl"><table><thead><tr><th>Method (HERIDAL dataset, 40–65 m)</th><th>Precision</th><th>Recall</th></tr></thead><tbody>
+<tr><td>Colour clustering (like this project's colour detector)</td><td class="hi">18.7%</td><td>74.7%</td></tr>
+<tr><td>Faster R-CNN</td><td>58–67%</td><td>85–88%</td></tr>
+<tr><td>AIR (RetinaNet, SAR-specific scoring)</td><td class="good">94.9%</td><td class="good">92.9%</td></tr>
+<tr><td>Human reviewers</td><td>~59%</td><td>~68%</td></tr>
+</tbody></table></div>
+<p class="muted">Source: <a href="https://ar5iv.labs.arxiv.org/html/2111.09406" target="_blank" rel="noopener">Pyrrö et al. 2021</a>. Precision = of the alerts, how many were people. Recall = of the people, how many were found.</p>
+<ul>
+<li><b>The colour detector finds most people in bright clothes but raises many false alarms.</b> That is why every alert needs a human look, and why the optional AI double-check exists.</li>
+<li><b>Size matters.</b> Detectors fail on very small people. A full camera frame shrunk to YOLO's default 640-pixel input becomes about 5.7 cm per pixel at 30 m; split the frame into tiles instead. Slicing (SAHI) added +5 to +7 AP on its own and +13 to +15 AP with matching training, on VisDrone and xView, not on YOLOv8n (<a href="https://arxiv.org/abs/2202.06934" target="_blank" rel="noopener">Akyon et al. 2022</a>).</li>
+<li><b>Night is a silent failure.</b> One benchmark found detectors located 2 of 759 people in real night images, and an empty result looks the same as "no one there" (<a href="https://arxiv.org/abs/2611.00077" target="_blank" rel="noopener">AegisBench</a>, uncertain: workshop paper).</li>
+<li><b>Thermal</b> helps at night and in cold, fails on hot ground, and canopy hurts both. A low-cost FLIR Lepton (160 × 120) would give about 20 cm per pixel at 30 m: a person is only 2–3 pixels (our calculation from <a href="https://www.oem.flir.com/lepton" target="_blank" rel="noopener">FLIR specs</a>).</li>
+<li><b>Data to train on near 30 m:</b> HERIDAL (on <a href="https://universe.roboflow.com/drone-internship/heridal-human-detection" target="_blank" rel="noopener">Roboflow</a>, reported CC BY 4.0, unverified) and the Indian <a href="https://github.com/Akshathakrbhat/Manipal-UAV-Person-Dataset" target="_blank" rel="noopener">Manipal-UAV Person dataset</a> (13,462 images at 10–50 m; academic use, access by request, replies reported slow).</li>
+</ul>
+
+<h2>What can be said about the person's state</h2>
+<div class="tbl"><table class="stack"><thead><tr><th>Question</th><th>Can this system answer it?</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Lying, sitting or standing?</td><td class="md">As a <b>likely</b> label only</td><td>97.6% in a study at ~12 m with a 50 mm lens and 15 posing volunteers; authors call it preliminary (<a href="https://www.mdpi.com/2504-446x/8/10/589" target="_blank" rel="noopener">Mösch et al. 2024</a>). No study at 30 m with a Pi camera.</td></tr>
+<tr><td>Moved between sightings?</td><td class="good">Yes, as a measurement</td><td>Position change across repeat sightings, compared with GPS error. No study treats "not moving" as a medical sign.</td></tr>
+<tr><td>Waving / signalling?</td><td class="md">Sometimes, via the AI check</td><td>Marginal at 30 m (person ~45 px across at full resolution, our estimate).</td></tr>
+<tr><td>Breathing, heart rate</td><td class="hi">No</td><td>Worked only at 3–12 m with still, cooperative people (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5549323" target="_blank" rel="noopener">Al-Naji et al. 2017</a>); outdoors in wind it missed 22–25% of critical cases (<a href="https://www.mdpi.com/2504-446x/8/10/589" target="_blank" rel="noopener">Mösch 2024</a>).</td></tr>
+<tr><td>Injuries, triage category</td><td class="hi">No</td><td>Drone triage studies still finished triage on the ground; drone use added ~3.5 min (<a href="https://cambridge.org/core/journals/prehospital-and-disaster-medicine/article/comparison-of-unmanned-aerial-vehicle-technologyassisted-triage-versus-standard-practice-in-triaging-casualties-by-paramedic-students-in-a-masscasualty-incident-scenario/8ABCDB78185690E19562AC5D4838D727/share/feb73c723dadab97ab319adba4f2912aba73344a" target="_blank" rel="noopener">Jain et al. 2018</a>, <a href="https://informahealthcare.com/doi/abs/10.1080/10903127.2018.1511765" target="_blank" rel="noopener">Sibley et al. 2019</a>).</td></tr>
+</tbody></table></div>
+<p><b>Vision-language models (the optional AI check) are not reliable describers.</b> GPT-4o scored 44.7% on a top-down image benchmark when answers had to stay consistent under rotation, and counted objects correctly 20% of the time (<a href="https://arxiv.org/html/2504.03748v2" target="_blank" rel="noopener">TDBench</a>). GPT-4V named the pathology in 35.2% of emergency scans (<a href="https://link.springer.com/article/10.1007/s00330-024-11035-5" target="_blank" rel="noopener">European Radiology 2024</a>). So this software asks the AI for a fixed set of answers that may be "unknown", never for injuries, and labels every answer as the AI's.</p>
+
+<h2>Confidence, and how sure the decision is</h2>
+<ul>
+<li><b>A detector's score is not a probability.</b> Modern networks are badly calibrated (<a href="https://arxiv.org/abs/1706.04599" target="_blank" rel="noopener">Guo et al. 2017</a>); detectors too, and fixing it needs held-out data from your own flights (<a href="https://arxiv.org/abs/2405.20459" target="_blank" rel="noopener">Kuzucu et al. 2024</a>). So "84%" in this app means "detector score 0.84", not "84% chance".</li>
+<li><b>Humans follow the AI's misses.</b> When an aid fails to mark a target, people very likely miss it too (<a href="https://link.springer.com/doi/10.1186/s41235-024-00586-2" target="_blank" rel="noopener">Cognitive Research 2024</a>). "No alert" never means "no one there".</li>
+<li><b>A person approves every target.</b> A field SAR system requires the operator to confirm each suspected target (<a href="https://arxiv.org/pdf/2502.17960" target="_blank" rel="noopener">arXiv 2502.17960</a>). This app's Confirm / False alarm / Rescued buttons do the same.</li>
+<li><b>Words plus numbers.</b> Labels alone ("likely") are read inconsistently; a word with its range works best but is still imperfect (<a href="https://moodle2.units.it/pluginfile.php/232175/mod_resource/content/1/Budescu%2C%20Broomell%2C%20Por%20%282009%29.pdf" target="_blank" rel="noopener">Budescu et al. 2009</a>). Analysis shows High/Medium/Low with the number and the reasons.</li>
+</ul>
+
+<h2>How accurate the coordinates are</h2>
+<ul>
+<li><b>Closest real test to this system:</b> a drone at 30 m locating YOLO person detections. On flat meadow the mean error was about 9 m; on a sloped vineyard 18–51 m, worst case 98 m. Height difference between take-off and the person is a main cause (<a href="https://www.scitepress.org/Papers/2024/124116/124116.pdf" target="_blank" rel="noopener">Sambolek &amp; Ivasic-Kos 2024</a>; values auto-extracted from the PDF).</li>
+<li><b>GPS alone:</b> 2.5 m CEP for the NEO-7. The 95% radius is about 2.1 × CEP, so roughly 5 m.</li>
+<li><b>Tilt:</b> 1° of attitude error at 30 m moves the point about 0.5 m straight down and about 1 m at 45° off vertical (our geometry).</li>
+<li><b>So:</b> Analysis shows a ± radius, and on slopes rescuers should expect tens of metres. Keep a voice or radio line with the drone pilot.</li>
+<li><b>Format:</b> decimal degrees on WGS 84 is the common data standard (<a href="https://evaluation.msf.org/sites/default/files/2021-12/MSF-OCA%20Guide%20to%20Global%20Position%20Systems%20%28GPS%29.pdf" target="_blank" rel="noopener">MSF GPS guide</a>); degrees-minutes-seconds is offered too. What NDMA/NDRF prescribe could not be verified.</li>
+</ul>
+
+<h2>Situations to plan for</h2>
+<div class="tbl"><table class="stack"><thead><tr><th>Situation</th><th>What goes wrong</th><th>What this project does</th></tr></thead><tbody>
+<tr><td>Night, dusk</td><td>RGB detection fails silently</td><td>Out of scope: daylight flights only.</td></tr>
+<tr><td>Forest canopy</td><td>People hidden from above; RGB and thermal both degrade</td><td>Out of scope; search open ground and clearings.</td></tr>
+<tr><td>Bright tarps, rocks, shadows</td><td>False alarms</td><td>Repeat sightings, optional AI check, human confirm.</td></tr>
+<tr><td>Cold</td><td>LiPo capacity drops sharply (one operator: 20–25 min → 10–15 min)</td><td>Warm packs, bigger reserve (<a href="https://www.heliguy.com/blogs/posts/cold-batteries-hit-drone-flight-times/" target="_blank" rel="noopener">heliguy</a>, vendor).</td></tr>
+<tr><td>Wi-Fi link lost</td><td>No photos reach the laptop</td><td>Pixhawk keeps flying; dashboard shows "connection lost"; RC failsafe stays independent.</td></tr>
+<tr><td>Sloped ground</td><td>Coordinates off by tens of metres</td><td>Shown in the ± radius warning.</td></tr>
+</tbody></table></div>
+
+<h2>India: the rules for this drone</h2>
+<ul>
+<li><b>Category:</b> an F450 build of about 1.5 kg is a <b>Micro</b> drone (over 250 g up to 2 kg) under the Drone Rules 2021 (<a href="https://pib.gov.in/PressReleasePage.aspx?PRID=1749154" target="_blank" rel="noopener">PIB</a>).</li>
+<li><b>Pilot certificate:</b> not needed for a micro drone flown non-commercially (<a href="https://www.civilaviation.gov.in/sites/default/files/2025-11/drone-amendment-rules-2022-dated-11-feb-2022.pdf" target="_blank" rel="noopener">2022 amendment</a>).</li>
+<li><b>Where:</b> green zones up to 120 m (400 ft) need no permission; near airports it is lower; red zones need central government permission. Check the map on Digital Sky before every flight.</li>
+<li><b>Colleges:</b> recognised educational and R&amp;D institutions flying in a green zone on their own premises need no type certificate, UIN or pilot certificate (<a href="https://rsdebate.nic.in/bitstream/123456789/750368/1/PQ_265_05082024_U1454_p118_p119.pdf" target="_blank" rel="noopener">Rajya Sabha answer, 2024</a>).</li>
+<li><b>Coming:</b> a draft Civil Drone (Promotion and Regulation) Bill 2025 would add UINs, insurance and penalties; still a draft in 2026 (<a href="https://www.civilaviation.gov.in/sites/default/files/2025-09/Draft%20Civil%20Drone%20%28Promotion%20and%20Regulation%29%20Bill%202025.pdf" target="_blank" rel="noopener">draft</a>).</li>
+<li><b>Photos of people:</b> the DPDP Rules 2025 phase in; core duties start May 2027 (<a href="https://pib.gov.in/PressReleasePage.aspx?PRID=2190655" target="_blank" rel="noopener">PIB</a>). Keep flight photos on the laptop and delete what you don't need.</li>
+<li class="muted">Not verified: exact rule numbers, penalties, and whether non-R&amp;D micro flights need a UIN. Not legal advice.</li>
+</ul>
+
+<h2>Should we clone an existing SAR drone project?</h2>
+<p><b>No: keep this project's code.</b> We checked each repository's code, licence and history directly (12 Dec 2026).</p>
+<div class="tbl"><table class="stack"><thead><tr><th>Repository</th><th>What we found</th><th>Verdict</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/bandofpv/Search-and-Rescue-Drone" target="_blank" rel="noopener">bandofpv/Search-and-Rescue-Drone</a></td><td>Closest hardware (F450, Pixhawk, Pi Camera V2) but needs a Coral TPU and a Pi 4. <code>main.py</code> arms and takes off by itself 10 s after start and steers the drone from detections. It has a syntax error and uses <code>time.clock()</code> (removed in Python 3.8). It depends on DroneKit, last released 2019, which fails on Python 3.10+ (<a href="https://github.com/dronekit/dronekit-python/issues/1132" target="_blank" rel="noopener">issue #1132</a>).</td><td class="hi">Avoid: unsafe for us (the software must never fly the drone) and doesn't run</td></tr>
+<tr><td><a href="https://github.com/CYBER-TICS/raspy_drone" target="_blank" rel="noopener">CYBER-TICS/raspy_drone</a></td><td>A 30-line webcam YOLO loop; Betaflight, no MAVLink; licence file cut off.</td><td class="hi">Avoid</td></tr>
+<tr><td><a href="https://github.com/Spottie97/drone-tracking-human-detection" target="_blank" rel="noopener">Spottie97/drone-tracking-human-detection</a></td><td>Paid commercial licence, no derivatives; desktop app for DJI video, 8 GB RAM.</td><td class="hi">Avoid (ideas only)</td></tr>
+<tr><td><a href="https://github.com/winston1214/Object_Detection_Drone" target="_blank" rel="noopener">winston1214/Object_Detection_Drone</a></td><td>GPL-3.0, 2021 YOLOv5 copy; ships <code>drone_survivor.pt</code> weights with no published accuracy.</td><td class="md">Maybe test the weights on the laptop</td></tr>
+<tr><td><a href="https://github.com/shreyas-bk/RPI-Drone-Image-Detection-IOT-Project" target="_blank" rel="noopener">shreyas-bk/RPI-Drone-Image-Detection-IOT-Project</a></td><td>No licence (all rights reserved); GPS and images simulated; <code>gps.py</code> can never save a fix.</td><td class="hi">Avoid</td></tr>
+<tr><td><a href="https://github.com/pranavdeep/Person-Detection-in-Aerial-Imagery" target="_blank" rel="noopener">pranavdeep/Person-Detection-in-Aerial-Imagery</a></td><td>No licence, no weights; its HERIDAL YOLOv5s reached mAP@.5 0.24.</td><td class="hi">Avoid</td></tr>
+</tbody></table></div>
+<p><b>Claims in the AI-generated summary you were sent, checked:</b></p>
+<ul>
+<li>"COCO weights work well under 15 m": <b>no source found</b>, and you fly at 30 m.</li>
+<li>"NCNN is fastest on Raspberry Pi": <b>partly true</b>. Ultralytics says so, but benchmarks only YOLO26 on a Pi 5 (NCNN 67 ms/image); there are no Pi 3B numbers. It doesn't matter here: detection runs on the laptop.</li>
+<li>"SAHI drastically improves tiny-person detection": <b>overstated</b>; see the numbers above.</li>
+<li>Manipal-UAV dataset details: <b>confirmed</b> from its repository.</li>
+</ul>
+<p><b>Worth adding to this project later:</b> fine-tune or test YOLO on HERIDAL / Manipal images near 30 m, and tile frames (SAHI) on the laptop. Measure precision and recall on your own flights before trusting any score.</p>

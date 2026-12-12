@@ -34,7 +34,9 @@ CREATE TABLE IF NOT EXISTS incidents (
   first_seen REAL NOT NULL, last_seen REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL,
   hits INTEGER NOT NULL DEFAULT 1, best_confidence REAL NOT NULL, best_image TEXT,
   verified INTEGER,                                       -- NULL unknown, 1 Gemini yes, 0 Gemini no
-  description TEXT, status TEXT NOT NULL DEFAULT 'new');  -- new / confirmed / dismissed / rescued
+  description TEXT, status TEXT NOT NULL DEFAULT 'new',  -- new / confirmed / dismissed / rescued
+  ai_confidence REAL,                                     -- cloud AI's own confidence, 0-1
+  assessment TEXT);                                       -- JSON: what the cloud AI could see
 CREATE TABLE IF NOT EXISTS detections (
   id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER NOT NULL REFERENCES incidents(id),
   frame_ts REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, confidence REAL NOT NULL,
@@ -43,6 +45,10 @@ CREATE TABLE IF NOT EXISTS detections (
 CREATE INDEX IF NOT EXISTS idx_frames_flight ON frames(flight_id, frame_ts);
 CREATE INDEX IF NOT EXISTS idx_incidents_flight ON incidents(flight_id);
 """
+
+
+def _json(v) -> str | None:
+    return json.dumps(v) if v is not None else None
 
 
 class LocalStore:
@@ -64,6 +70,10 @@ class LocalStore:
         ):
             if col not in have:
                 self.db.execute(f"ALTER TABLE detections ADD COLUMN {col} {typ}")
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(incidents)")}
+        for col, typ in (("ai_confidence", "REAL"), ("assessment", "TEXT")):
+            if col not in have:
+                self.db.execute(f"ALTER TABLE incidents ADD COLUMN {col} {typ}")
         self.lock = threading.Lock()
         self.history_max_bytes = history_max_mb * 1024 * 1024
         base = self.flight_id = time.strftime("F%Y%m%d-%H%M%S")
@@ -133,7 +143,15 @@ class LocalStore:
                 "SELECT * FROM incidents WHERE flight_id = ? ORDER BY first_seen DESC",
                 (flight_id or self.flight_id,),
             ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["assessment"] = json.loads(d["assessment"]) if d.get("assessment") else None
+            except ValueError:
+                d["assessment"] = None
+            out.append(d)
+        return out
 
     def flights(self) -> list[dict]:
         with self.lock:
@@ -158,8 +176,8 @@ class LocalStore:
             if inc.get("id"):
                 self.db.execute(
                     "UPDATE incidents SET last_seen=?, lat=?, lon=?, hits=?, best_confidence=?,"
-                    " best_image=?, "
-                    "verified=?, description=? WHERE id=?",
+                    " best_image=?, verified=?, description=?, ai_confidence=?, assessment=?"
+                    " WHERE id=?",
                     (
                         inc["last_seen"],
                         inc["lat"],
@@ -169,14 +187,16 @@ class LocalStore:
                         inc["best_image"],
                         inc.get("verified"),
                         inc.get("description"),
+                        inc.get("ai_confidence"),
+                        _json(inc.get("assessment")),
                         inc["id"],
                     ),
                 )
                 return inc["id"]
             cur = self.db.execute(
                 "INSERT INTO incidents(flight_id, first_seen, last_seen, lat, lon, hits,"
-                " best_confidence, best_image, verified, description)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                " best_confidence, best_image, verified, description, ai_confidence, assessment)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     self.flight_id,
                     inc["first_seen"],
@@ -188,6 +208,8 @@ class LocalStore:
                     inc["best_image"],
                     inc.get("verified"),
                     inc.get("description"),
+                    inc.get("ai_confidence"),
+                    _json(inc.get("assessment")),
                 ),
             )
             return cur.lastrowid

@@ -342,6 +342,7 @@
     const canNotify = 'Notification' in window;
     let notifyOn = pref.get('notify', false) && canNotify && Notification.permission === 'granted';
     let soundOn = pref.get('sound', false);
+    let toastsOn = pref.get('toasts', true); // pop-up cards inside the page (Settings can turn off)
     const paintPrefs = () => {
       $('notify').textContent = notifyOn ? 'Alerts on' : 'Turn on alerts';
       $('notify').setAttribute('aria-pressed', String(notifyOn));
@@ -377,6 +378,17 @@
       paintPrefs();
       if (soundOn) beep();
     });
+    // The site's Settings panel writes the same sar.* keys and then fires 'sar:settings'.
+    const onSettings = () => {
+      notifyOn = pref.get('notify', false) && canNotify && Notification.permission === 'granted';
+      soundOn = pref.get('sound', false);
+      toastsOn = pref.get('toasts', true);
+      if (!toastsOn) $('toasts').replaceChildren();
+      const px = pref.get('size');
+      if (SIZES.some(([, v]) => v === px)) setSize(px);
+      paintPrefs();
+    };
+    addEventListener('sar:settings', onSettings);
     let audio = null;
     function beep() {
       try {
@@ -461,9 +473,15 @@
       trackL,
       footL;
     const incM = {};
+    // Leaflet needs real colour values: read the theme tokens (re-read on every repaint)
+    const tok = (name, fb) => getComputedStyle(root).getPropertyValue(name).trim() || fb;
     const pinColour = (s) =>
-      ({ new: '#dc2626', confirmed: '#09090b', rescued: '#71717a', dismissed: '#d4d4d8' })[s] ||
-      '#dc2626';
+      ({
+        new: tok('--red', '#dc2626'),
+        confirmed: tok('--fg', '#09090b'),
+        rescued: tok('--muted-fg', '#71717a'),
+        dismissed: tok('--ring', '#d4d4d8'),
+      })[s] || tok('--red', '#dc2626');
     const tiles = () =>
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 20,
@@ -520,6 +538,7 @@
 
     /* ---------- alerts ---------- */
     function toast({ text, inc, title }) {
+      if (!toastsOn) return;
       const t = document.createElement('div');
       t.className = 'toast' + (inc ? ' urgent' : '');
       t.setAttribute('role', inc ? 'alert' : 'status');
@@ -801,6 +820,8 @@
         .join('');
       if (map && t.lat != null) {
         droneM.setLatLng([t.lat, t.lon]);
+        droneM.setStyle({ fillColor: tok('--fg', '#18181b'), color: tok('--bg', '#fff') });
+        trackL.setStyle({ color: tok('--fg', '#18181b') });
         trackL.setLatLngs(st.track || []);
         footL.setLatLngs(st.footprint || []);
         if (!centred) {
@@ -825,7 +846,7 @@
               .on('click', () => openLoc({ inc: i.id }));
           } else {
             incM[i.id].setLatLng([i.lat, i.lon]);
-            incM[i.id].setStyle({ fillColor: pinColour(i.status) });
+            incM[i.id].setStyle({ fillColor: pinColour(i.status), color: tok('--bg', '#fff') });
             incM[i.id].setTooltipContent(label);
           }
         }
@@ -1073,8 +1094,9 @@
     }
 
     /* ---------- charts (hand-made SVG, one axis each, hover tooltips, table view) ---------- */
-    const C1 = '#18181b',
-      C2 = '#a1a1aa';
+    // CSS variables, so charts follow the light/dark theme (used in style="", not attributes)
+    const C1 = 'var(--sar-chart-1, #18181b)',
+      C2 = 'var(--sar-chart-2, #a1a1aa)';
     function chart(key, opt) {
       const host = $(key);
       host.querySelectorAll('.legend,svg,.tip,details,.empty').forEach((n) => n.remove());
@@ -1113,7 +1135,7 @@
           bw = Math.min(24, band * 0.7);
         for (const t of ticks) {
           const y = T + ph - (t / top) * ph;
-          svg += `<line x1="${Lm}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e4e4e7"/><text x="${Lm - 6}" y="${y + 4}" text-anchor="end">${num(t)}</text>`;
+          svg += `<line x1="${Lm}" x2="${W - R}" y1="${y}" y2="${y}" style="stroke:var(--border)"/><text x="${Lm - 6}" y="${y + 4}" text-anchor="end">${num(t)}</text>`;
         }
         opt.rows.forEach((r, i) => {
           const x = Lm + i * band + (band - bw) / 2;
@@ -1126,11 +1148,11 @@
             const y = y0 - h,
               last = opt.series.slice(si + 1).every((z) => !r[z.key]);
             const rr = last ? Math.min(4, bw / 2, h) : 0;
-            svg += `<path d="M${x},${y0 - gap} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + bw - rr} Q${x + bw},${y} ${x + bw},${y + rr} V${y0 - gap} Z" fill="${s.color}"/>`;
+            svg += `<path d="M${x},${y0 - gap} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + bw - rr} Q${x + bw},${y} ${x + bw},${y + rr} V${y0 - gap} Z" style="fill:${s.color}"/>`;
             y0 = y;
           });
           if (opt.marker != null && r.lo <= opt.marker && opt.marker < r.hi)
-            svg += `<line x1="${x - 3}" x2="${x - 3}" y1="${T}" y2="${T + ph}" stroke="#09090b" stroke-dasharray="3 3"/><text x="${x + 1}" y="${T - 3}" class="strong">alerts from ${Math.round(opt.marker * 100)}%</text>`;
+            svg += `<line x1="${x - 3}" x2="${x - 3}" y1="${T}" y2="${T + ph}" style="stroke:var(--fg)" stroke-dasharray="3 3"/><text x="${x + 1}" y="${T - 3}" class="strong">alerts from ${Math.round(opt.marker * 100)}%</text>`;
           if (i % Math.max(1, Math.ceil(n / Math.max(2, Math.floor(W / 70)))) === 0)
             svg += `<text x="${x + bw / 2}" y="${H - 10}" text-anchor="middle">${esc(r.label)}</text>`;
           svg += `<rect x="${Lm + i * band}" y="${T}" width="${band}" height="${ph}" fill="transparent" data-i="${i}"/>`;
@@ -1141,7 +1163,7 @@
           bh = Math.min(22, band * 0.7);
         for (const t of ticks) {
           const x = Lm + (t / top) * pw;
-          svg += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" stroke="#e4e4e7"/><text x="${x}" y="${H - 4}" text-anchor="middle">${num(t)}</text>`;
+          svg += `<line x1="${x}" x2="${x}" y1="${T}" y2="${H - B}" style="stroke:var(--border)"/><text x="${x}" y="${H - 4}" text-anchor="middle">${num(t)}</text>`;
         }
         opt.rows.forEach((r, i) => {
           const y = T + i * band + (band - bh) / 2,
@@ -1150,7 +1172,7 @@
             rr = Math.min(4, bh / 2, w);
           svg += `<text x="${Lm - 8}" y="${y + bh / 2 + 4}" text-anchor="end" class="strong">${esc(r.label)}</text>`;
           if (w > 0)
-            svg += `<path d="M${Lm},${y} H${Lm + w - rr} Q${Lm + w},${y} ${Lm + w},${y + rr} V${y + bh - rr} Q${Lm + w},${y + bh} ${Lm + w - rr},${y + bh} H${Lm} Z" fill="${opt.series[0].color}"/>`;
+            svg += `<path d="M${Lm},${y} H${Lm + w - rr} Q${Lm + w},${y} ${Lm + w},${y + rr} V${y + bh - rr} Q${Lm + w},${y + bh} ${Lm + w - rr},${y + bh} H${Lm} Z" style="fill:${opt.series[0].color}"/>`;
           svg += `<text x="${Lm + w + 6}" y="${y + bh / 2 + 4}" class="strong">${num(v)}</text>`;
           svg += `<rect x="0" y="${T + i * band}" width="${W}" height="${band}" fill="transparent" data-i="${i}"/>`;
         });
@@ -1315,7 +1337,13 @@
     }
     tick();
     const timer = setInterval(tick, A.interval || 1000);
-    return { stop: () => clearInterval(timer), tick };
+    return {
+      stop: () => {
+        clearInterval(timer);
+        removeEventListener('sar:settings', onSettings);
+      },
+      tick,
+    };
   }
 
   /* Adapter for a real ground station (this laptop, or another one on the network). */

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis · SAR Ground Station</title>
+<script>
+  (function () {
+    var m = matchMedia("(prefers-color-scheme: dark)");
+    var set = function () { document.documentElement.dataset.theme = m.matches ? "dark" : "light"; };
+    set();
+    m.addEventListener("change", set);
+  })();
+</script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="/static/brand.css">
+<link rel="stylesheet" href="/static/analysis.css">
+<script src="/static/console.js"></script>
+<script src="/static/analysis.js"></script>
+<style>
+  html,body{margin:0;background:var(--sar-bg);color:var(--sar-fg);font-family:var(--sar-font)}
+  #app{max-width:1400px;margin:0 auto;padding:16px}
+  .back{display:inline-block;margin-bottom:8px;color:var(--sar-fg-2)}
+</style>
+</head>
+<body>
+<div id="app"><a class="back" href="/">← Back to the dashboard</a><div id="root"></div></div>
+<script>
+  // Stand-in for the docs site's window.SARApp: one live source, polled from this ground station.
+  const adapter = SARConsole.groundAdapter("", {});
+  const blank = (id, label) => ({ id, label, connected: false, state: null, analytics: null,
+    snapshots: [], events: [], img: () => "", setStatus: null, updatedAt: 0 });
+  const handlers = { data: new Set(), settings: new Set() };
+  const live = Object.assign(blank("live", "Live drone"), {
+    img: adapter.img, setStatus: (i, s) => adapter.setStatus(i, s) });
+  const ctx = {
+    sources: { live, sim: blank("sim", "Practice flight") },
+    settings: { coordFormat: "both", gpsAccuracyM: 2.5, highThreshold: 0.8, mediumThreshold: 0.6 },
+    on: (t, fn) => (handlers[t].add(fn), () => handlers[t].delete(fn)),
+    activeSource: () => "live",
+    focusPerson: null,
+  };
+  const want = new URLSearchParams(location.search).get("person");
+  if (want) ctx.focusPerson = { source: "live", id: +want };
+  async function poll() {
+    try {
+      const r = await adapter.poll();
+      live.connected = true;
+      live.state = r.state;
+      if (r.analytics) live.analytics = r.analytics;
+      if (r.snapshots) live.snapshots = r.snapshots;
+      live.updatedAt = Date.now();
+      handlers.data.forEach((f) => f({ detail: "live" }));
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+  SARAnalysis.mount(document.getElementById("root"), ctx);
+  poll();
+  setInterval(poll, 1500);
+</script>
+</body>
+</html>

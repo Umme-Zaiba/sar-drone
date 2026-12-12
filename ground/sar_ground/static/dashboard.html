@@ -4,18 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SAR Ground Station</title>
+<script>
+  // Follow the laptop's light/dark setting (brand.css reads data-theme).
+  (function () {
+    var m = matchMedia("(prefers-color-scheme: dark)");
+    var set = function () { document.documentElement.dataset.theme = m.matches ? "dark" : "light"; };
+    set();
+    m.addEventListener("change", set);
+  })();
+</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="/static/brand.css">
 <link rel="stylesheet" href="/static/console.css">
 <script src="/static/console.js"></script>
-<style>html,body{margin:0;background:#fff}#app{max-width:1400px;margin:0 auto;padding:0 16px}</style>
+<style>html,body{margin:0;background:var(--sar-card)}#app{max-width:1400px;margin:0 auto;padding:0 16px}</style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 const a = SARConsole.groundAdapter("", { title: "SAR Ground Station" });
 SARConsole.mount(document.getElementById("app"), a);
-document.querySelector("#app .prefs").insertAdjacentHTML("beforeend", '<a class="btn" href="/history">All flights →</a>');
+document.querySelector("#app .prefs").insertAdjacentHTML(
+  "beforeend",
+  '<a class="btn" href="/static/analysis.html">Analysis →</a><a class="btn" href="/history">All flights →</a>'
+);
 </script>
 </body>
 </html>

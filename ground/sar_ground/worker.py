@@ -229,6 +229,8 @@ class Worker:
             "best_image": img_path,
             "verified": None,
             "description": f"{det.label} ({det.source})",
+            "ai_confidence": None,
+            "assessment": None,
         }
         if self.verifier:
             v = self.verifier.verify(jpeg)
@@ -236,6 +238,8 @@ class Worker:
             if v is not None:
                 inc["verified"] = 1 if v.get("person_present") else 0
                 inc["description"] = v.get("description") or inc["description"]
+                inc["ai_confidence"] = v.get("confidence")
+                inc["assessment"] = v.get("assessment")
                 self.log.add(
                     "info",
                     "ai",
@@ -243,6 +247,7 @@ class Worker:
                     provider=self.cfg.verifier,
                     person_present=v.get("person_present"),
                     confidence=v.get("confidence"),
+                    assessment=v.get("assessment"),
                     spent_inr=round(self.verifier.budget.spent(), 2),
                 )
             else:

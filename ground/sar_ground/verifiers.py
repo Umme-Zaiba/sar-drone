@@ -8,7 +8,9 @@ Providers (pick with SAR_VERIFIER):
   none    no cloud AI (default; the local detector alone decides)
 
 All providers use plain HTTPS with `requests` (no vendor SDKs), send ONE 640x480 JPEG,
-and must answer with JSON: person_present, rescue_needed, confidence, description.
+and must answer with JSON: person_present, rescue_needed, confidence, description, plus a
+structured `assessment` of what is VISIBLE (posture, movement, signalling, water, cover, hazards),
+where every field may be "unknown". Injuries are never asked for: a 30 m photo cannot show them.
 
 BudgetGuard keeps a running monthly total in data/ai_usage.json and refuses calls once the
 estimated spend reaches SAR_AI_BUDGET_INR. RateLimiter caps calls per minute and per day.
@@ -25,11 +27,42 @@ from collections import deque
 from pathlib import Path
 
 PROMPT = (
-    "This is a top-down (nadir) drone photo from a search-and-rescue flight. "
-    "Is there a person who may need rescue? Answer ONLY with a JSON object with keys "
+    "This is a top-down (nadir) drone photo from a search-and-rescue flight, taken from about "
+    "30 m. Is there a person who may need rescue? Describe only what is clearly visible. "
+    'If something is not clearly visible, answer "unknown"; never guess. Do not guess injuries '
+    "or medical condition. Answer ONLY with a JSON object with keys: "
     '"person_present" (boolean), "rescue_needed" (boolean), "confidence" (number 0-1), '
-    '"description" (short string).'
+    '"description" (short string, what you can see), '
+    '"posture" ("lying", "sitting", "standing" or "unknown"), '
+    '"signs_of_movement" ("yes", "no" or "unknown"; a single photo usually means "unknown"), '
+    '"waving_or_signalling" ("yes", "no" or "unknown"), '
+    '"in_water" ("yes", "no" or "unknown"), '
+    '"partly_covered" ("yes", "no" or "unknown"; e.g. under debris, branches, snow), '
+    '"visible_hazards" (short string, or "" if none visible).'
 )
+
+POSTURES = ("lying", "sitting", "standing")
+TRI_FIELDS = ("signs_of_movement", "waving_or_signalling", "in_water", "partly_covered")
+
+
+def _tri(v) -> str:
+    """'yes' / 'no' / 'unknown' from whatever the model sent (booleans included)."""
+    if v is True:
+        return "yes"
+    if v is False:
+        return "no"
+    v = str(v or "").strip().lower()
+    return v if v in ("yes", "no") else "unknown"
+
+
+def parse_assessment(data: dict) -> dict:
+    posture = str(data.get("posture") or "").strip().lower()
+    out = {"posture": posture if posture in POSTURES else "unknown"}
+    for k in TRI_FIELDS:
+        out[k] = _tri(data.get(k))
+    out["visible_hazards"] = str(data.get("visible_hazards") or "").strip()[:200]
+    return out
+
 
 OPENAI_COMPATIBLE = {
     "grok": "https://api.x.ai/v1",
@@ -104,11 +137,16 @@ def parse_json_answer(text: str) -> dict | None:
         data = json.loads(match.group(0))
     except ValueError:
         return None
+    try:
+        conf = min(1.0, max(0.0, float(data.get("confidence") or 0.0)))
+    except (TypeError, ValueError):
+        conf = 0.0
     return {
         "person_present": bool(data.get("person_present")),
         "rescue_needed": bool(data.get("rescue_needed")),
-        "confidence": float(data.get("confidence") or 0.0),
+        "confidence": conf,
         "description": str(data.get("description") or "")[:300],
+        "assessment": parse_assessment(data),
     }
 
 
@@ -154,7 +192,7 @@ class CloudVerifier:
                     ]
                 }
             ],
-            "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 200},
+            "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 400},
         }
         r = requests.post(
             url, json=body, headers={"x-goog-api-key": self.key}, timeout=self.timeout
@@ -169,7 +207,7 @@ class CloudVerifier:
         data_url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
         body = {
             "model": self.model,
-            "max_tokens": 200,
+            "max_tokens": 400,
             "messages": [
                 {
                     "role": "user",

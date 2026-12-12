@@ -1,0 +1,62 @@
+/* SAR Drone brand tokens. Every page and component reads these; nothing hard-codes colours.
+   Identity: calm neutral surfaces (instrument-panel greys) + one "signal orange" accent, the
+   colour of rescue gear and life jackets. Red is reserved for "person found" and failures.
+   Theme: <html data-theme="light|dark">; app.js sets it from Settings (System / Light / Dark). */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --sar-bg: #ffffff;
+  --sar-bg-subtle: #f6f6f7;
+  --sar-card: #ffffff;
+  --sar-card-2: #fafafa;
+  --sar-border: #e5e5e8;
+  --sar-border-strong: #cfcfd4;
+  --sar-fg: #0b0b0e;
+  --sar-fg-2: #3a3a42;
+  --sar-muted: #6b6b76;
+  --sar-accent: #e2570f; /* signal orange */
+  --sar-accent-hover: #c94b0b;
+  --sar-accent-fg: #ffffff;
+  --sar-accent-soft: #fff1e8;
+  --sar-accent-line: #ffd2b8;
+  --sar-danger: #dc2626;
+  --sar-danger-soft: #fef2f2;
+  --sar-danger-line: #fecaca;
+  --sar-ok: #15803d;
+  --sar-warn: #b45309;
+  --sar-chart-1: #18181b;
+  --sar-chart-2: #a1a1aa;
+  --sar-map-filter: grayscale(1) contrast(1.05);
+  --sar-shadow: 0 1px 2px rgba(16, 16, 20, 0.06), 0 1px 1px rgba(16, 16, 20, 0.04);
+  --sar-shadow-lg: 0 12px 32px rgba(16, 16, 20, 0.12);
+  --sar-radius: 10px;
+  --sar-font: Geist, Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sar-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --sar-bg: #0b0c0e;
+  --sar-bg-subtle: #0f1113;
+  --sar-card: #14161a;
+  --sar-card-2: #181b1f;
+  --sar-border: #262a30;
+  --sar-border-strong: #353a42;
+  --sar-fg: #ededf0;
+  --sar-fg-2: #c3c5cc;
+  --sar-muted: #9396a0;
+  --sar-accent: #ff7a2e;
+  --sar-accent-hover: #ff8f4f;
+  --sar-accent-fg: #1a0b02;
+  --sar-accent-soft: #2a1709;
+  --sar-accent-line: #5a2d10;
+  --sar-danger: #f05252;
+  --sar-danger-soft: #2a1212;
+  --sar-danger-line: #5c2020;
+  --sar-ok: #4ade80;
+  --sar-warn: #fbbf24;
+  --sar-chart-1: #ededf0;
+  --sar-chart-2: #6b6f78;
+  --sar-map-filter: grayscale(1) invert(0.92) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+  --sar-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --sar-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+}

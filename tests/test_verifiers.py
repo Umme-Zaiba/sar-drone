@@ -24,6 +24,7 @@ def test_parse_json_answer_handles_fences_and_prose():
         '"confidence": 0.8, "description": "man"}\n```'
     )
     out = parse_json_answer(text)
+    assert out.pop("assessment")["posture"] == "unknown"  # old-style answer: no state fields
     assert out == {
         "person_present": True,
         "rescue_needed": False,

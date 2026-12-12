@@ -85,7 +85,7 @@ python sar.py drone</code></pre>
 <h2 id="pi">5. Raspberry Pi setup (one time)</h2>
 <h3>Flash the microSD card</h3>
 <pre><code>winget install -e --id RaspberryPiFoundation.RaspberryPiImager</code></pre>
-<p>In Raspberry Pi Imager choose <b>Raspberry Pi 3</b> → <b>Raspberry Pi OS Lite (64-bit)</b>. In the OS customisation step (Edit settings): hostname <code>sardrone</code>, a username (for example <code>pi</code>) and password, Wi-Fi = your phone hotspot's name and password, Wi-Fi country <code>IN</code>, and on the Services tab <b>enable SSH</b> with password login. Lite has no desktop, so without these settings you cannot log in over Wi-Fi: if you skipped them, flash again.</p>
+<p>In Raspberry Pi Imager choose <b>Raspberry Pi 3</b> → <b>Raspberry Pi OS (64-bit)</b> or <b>Raspberry Pi OS Lite (64-bit)</b> (Lite is lighter; both work). In the OS customisation step (Edit settings): hostname <code>sardrone</code>, a username (for example <code>pi</code>) and password, Wi-Fi = your phone hotspot's name and password, Wi-Fi country <code>IN</code>, and on the Services tab <b>enable SSH</b> with password login. Lite has no desktop, so without these settings you cannot log in over Wi-Fi: if you skipped them, flash again.</p>
 <h3>First boot</h3>
 <ol>
 <li>Turn on the phone hotspot (2.4 GHz: the Pi 3B has no 5 GHz Wi-Fi). Put the laptop on the same hotspot.</li>

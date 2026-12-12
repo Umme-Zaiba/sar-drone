@@ -205,7 +205,7 @@ def test_docs_site_may_read_but_not_write(tmp_path):
 
 
 def test_docs_copies_of_console_match_the_ground_station():
-    for name in ("console.js", "console.css"):
+    for name in ("console.js", "console.css", "analysis.js", "analysis.css", "brand.css"):
         a = (ROOT / "ground/sar_ground/static" / name).read_bytes()
         assert a == (ROOT / "docs/assets" / name).read_bytes(), (
             f"copy ground/.../{name} to docs/assets/"

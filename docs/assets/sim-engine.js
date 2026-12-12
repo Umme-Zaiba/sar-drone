@@ -25,11 +25,53 @@
     LEGS = 4,
     SPEED = 4,
     ALT = 30;
+  /* Three people, each in a different state that is TRUE inside the simulation, so the
+     Analysis view has something real to measure. Start positions match the Python synthetic
+     camera. w/h = size seen from above in metres; base = detector score at image centre. */
   const VICTIMS = [
-    [60, 0],
-    [40, 62],
-    [95, 88],
-  ]; // same positions as the Python synthetic camera
+    { n: 60, e: 0, posture: 'lying', waving: false, w: 0.7, h: 1.9, base: 0.72 },
+    { n: 40, e: 62, posture: 'sitting', waving: true, w: 0.9, h: 1.0, base: 0.7 },
+    // walks 0.3 m/s west along a 24 m path and back, so its sightings really move
+    {
+      n: 95,
+      e: 88,
+      posture: 'standing',
+      walk: { de: -1, len: 24, speed: 0.3 },
+      w: 0.6,
+      h: 0.6,
+      base: 0.69,
+    },
+  ];
+  function victimAt(v, el) {
+    if (!v.walk) return [v.n, v.e];
+    const d = (el * v.walk.speed) % (2 * v.walk.len),
+      x = d < v.walk.len ? d : 2 * v.walk.len - d;
+    return [v.n + (v.walk.dn || 0) * x, v.e + (v.walk.de || 0) * x];
+  }
+  /* What a careful vision model could honestly say from ONE photo of each target. Movement
+     cannot be judged from a single still, so it stays "unknown" unless the person is waving. */
+  const AI_VIEW = {
+    lying: {
+      conf: 0.91,
+      description: 'Person lying on open grass, orange top; no movement visible in one photo',
+      a: { posture: 'lying', signs_of_movement: 'unknown', waving_or_signalling: 'no' },
+    },
+    sitting: {
+      conf: 0.86,
+      description: 'Person sitting on grass with one arm raised, appears to be waving',
+      a: { posture: 'sitting', signs_of_movement: 'yes', waving_or_signalling: 'yes' },
+    },
+    standing: {
+      conf: 0.8,
+      description: 'Person standing upright in open grass, orange top',
+      a: { posture: 'standing', signs_of_movement: 'unknown', waving_or_signalling: 'no' },
+    },
+    decoy: {
+      conf: 0.88,
+      description: 'Orange tarpaulin on grass; no person visible',
+      a: { posture: 'unknown', signs_of_movement: 'unknown', waving_or_signalling: 'no' },
+    },
+  };
   const DECOY = [112, 34]; // an orange tarpaulin: looks like a person to a colour detector
   const CFG = {
     minConf: 0.6,
@@ -330,20 +372,49 @@
           g.restore();
         }
       }
-      for (const [n, e] of VICTIMS) {
+      const el = S.t - S.start;
+      for (const v of VICTIMS) {
+        const [n, e] = victimAt(v, el);
         const p = project(n, e, P);
         if (!p) continue;
         g.save();
         g.translate(p[0], p[1]);
         g.rotate(-P.yaw);
-        g.fillStyle = '#ff5a14';
-        g.fillRect(-s(0.3, p), -s(0.6, p), s(0.6, p), s(1.2, p));
-        g.fillStyle = '#e8c39e';
-        g.beginPath();
-        g.arc(0, -s(0.75, p), s(0.17, p), 0, 7);
-        g.fill();
-        g.fillStyle = '#2f3b63';
-        g.fillRect(-s(0.25, p), s(0.6, p), s(0.5, p), s(0.5, p));
+        const skin = '#e8c39e',
+          top = '#ff5a14',
+          legs = '#2f3b63';
+        const disc = (x, y, r, c) => {
+          g.fillStyle = c;
+          g.beginPath();
+          g.arc(s(x, p), s(y, p), s(r, p), 0, 7);
+          g.fill();
+        };
+        if (v.posture === 'lying') {
+          g.fillStyle = top;
+          g.fillRect(-s(0.3, p), -s(0.6, p), s(0.6, p), s(1.2, p));
+          disc(0, -0.75, 0.17, skin);
+          g.fillStyle = legs;
+          g.fillRect(-s(0.25, p), s(0.6, p), s(0.5, p), s(0.5, p));
+        } else if (v.posture === 'sitting') {
+          g.fillStyle = legs; // legs stretched out in front
+          g.fillRect(-s(0.22, p), s(0.05, p), s(0.44, p), s(0.55, p));
+          disc(0, 0, 0.33, top);
+          disc(0, -0.05, 0.15, skin);
+          const a = Math.sin(el * 7) * 0.6; // waving arm
+          g.save();
+          g.translate(s(0.3, p), -s(0.05, p));
+          g.rotate(-1.2 + a);
+          g.fillStyle = top;
+          g.fillRect(0, -s(0.06, p), s(0.55, p), s(0.12, p));
+          g.restore();
+        } else {
+          const sw = Math.sin(el * 5) * 0.18; // stride
+          disc(0.06, sw, 0.09, legs);
+          disc(-0.06, -sw, 0.09, legs);
+          g.fillStyle = top;
+          g.fillRect(-s(0.25, p), -s(0.12, p), s(0.5, p), s(0.24, p));
+          disc(0, 0, 0.12, skin);
+        }
         g.restore();
       }
       g.fillStyle = 'rgba(0,0,0,.5)';
@@ -367,7 +438,7 @@
     /* ---------- colour detector (finds orange things; cannot tell a tarp from a person) ---------- */
     function detect(P) {
       const out = [];
-      const consider = (n, e, wM, hM, base, label) => {
+      const consider = (n, e, wM, hM, base, label, who) => {
         const p = project(n, e, P);
         if (!p) return;
         const [u, v] = p,
@@ -387,10 +458,15 @@
           label: 'high-vis object',
           source: 'color',
           truth: label,
+          who,
         });
       };
-      for (const [n, e] of VICTIMS) consider(n, e, 0.7, 1.9, 0.72, 'person');
-      consider(DECOY[0], DECOY[1], 2.4, 1.8, 0.53, 'tarpaulin');
+      const el = S.t - S.start;
+      for (const v of VICTIMS) {
+        const [n, e] = victimAt(v, el);
+        consider(n, e, v.w, v.h, v.base, 'person', v.posture);
+      }
+      consider(DECOY[0], DECOY[1], 2.4, 1.8, 0.53, 'tarpaulin', 'decoy');
       return out;
     }
 
@@ -546,7 +622,10 @@
           verified: null,
           status: 'new',
           description: `${d.label} (${d.source})`,
+          ai_confidence: null,
+          assessment: null,
           truth: d.truth,
+          who: d.who,
         };
         if (S.ai) {
           S.aiCalls = S.aiCalls.filter((t) => S.t - t < 60);
@@ -559,14 +638,22 @@
             S.aiSpent += CFG.costPerCall;
             count('ai_calls');
             const person = d.truth === 'person';
+            const view = AI_VIEW[d.who] || AI_VIEW.decoy;
+            const conf = +Math.min(0.99, view.conf + rnd(-0.03, 0.03)).toFixed(2);
             inc.verified = person ? 1 : 0;
-            inc.description = person
-              ? 'Person lying on open ground, orange clothing, not moving'
-              : 'Orange tarpaulin on grass; no person visible';
+            inc.description = view.description;
+            inc.ai_confidence = conf;
+            inc.assessment = {
+              ...view.a,
+              in_water: 'no',
+              partly_covered: 'no',
+              visible_hazards: '',
+            };
             log('info', 'ai', 'cloud check answered', {
               provider: 'gemini (simulated)',
               person_present: person,
-              confidence: person ? 0.91 : 0.88,
+              confidence: conf,
+              assessment: inc.assessment,
               spent_inr: +S.aiSpent.toFixed(2),
               ms: Math.round(rnd(700, 1400)),
             });
@@ -692,7 +779,7 @@
             footprint: footprint(),
             frames_analysed: A.totals.analysed,
             // eslint-disable-next-line no-unused-vars -- drop the sim-only fields
-            incidents: S.incidents.map(({ nn, ee, truth, ...i }) => i),
+            incidents: S.incidents.map(({ nn, ee, truth, who, ...i }) => i),
             ai: S.ai
               ? {
                   provider: 'gemini',

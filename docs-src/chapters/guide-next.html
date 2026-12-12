@@ -14,7 +14,7 @@
 <li><b class="t">Windows: clone and run the simulation</b>Follow <a href="commands.html#setup">Command book · one-time setup</a>, then <code>python sar.py sim</code>. Inject each fault and watch the dashboard.</li>
 <li><b class="t">Windows: SITL</b>Install WSL2 + ArduPilot SITL, run <code>python sar.py sitl</code>, fly an AUTO survey from QGroundControl.</li>
 <li><b class="t">Try YOLO</b><code>pip install ultralytics</code>, <code>SAR_DETECTOR=yolo</code>, and feed a downloaded drone video with <code>SAR_CAMERA=opencv</code>.</li>
-<li><b class="t">Pi arrives</b>Flash Raspberry Pi OS Lite 64-bit, run <code>pi_setup.sh</code>, check the camera and the MAVLink heartbeat.</li>
+<li><b class="t">Pi arrives</b>Flash Raspberry Pi OS 64-bit (Lite or desktop), run <code>pi_setup.sh</code>, check the camera and the MAVLink heartbeat.</li>
 <li><b class="t">Bench integration (props off)</b><code>python sar.py drone</code> on the laptop; carry the drone over a person; compare the pin with the real spot.</li>
 <li><b class="t">Flight tests</b>Hover, failsafe tests, then a 20–30 m search. Copy the black box afterwards.</li>
 </ol>

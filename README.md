@@ -42,11 +42,14 @@ pipeline step with level, source and numbers; saved as `data/flights/<id>/events
 **Analytics** (KPIs and charts) and **Snapshots** (every detection photo with its box and
 confidence). APIs: `GET /api/state`, `/api/events?after=N`, `/api/analytics`, `/api/snapshots`.
 
-The website (https://sar-drone.onrender.com) has two pages: **Simulation & Guide**
-(`docs/index.html`: the whole pipeline in the browser plus every guide chapter) and **Live drone**
-(`docs/drone.html`: step-by-step setup with every command, then a read-only live view of
-`http://127.0.0.1:8000`). Guide chapters live in `docs-src/chapters/`; after editing one, run
-`python tools/build_docs.py`.
+The website (https://sar-drone.onrender.com) is one app (`docs/index.html`) with light and dark
+themes: **Home**, **Documentation** (every guide chapter plus the sourced research chapter),
+**Simulation** (the whole pipeline in the browser), **Live drone** (step-by-step setup with every
+command, then a read-only live view of `http://127.0.0.1:8000`) and **Analysis** (per person: state,
+recommended action with its score breakdown, coordinates with an error radius). The bell collects
+alerts; the gear opens Settings (theme, menus, alerts, coordinate format, GPS accuracy). Sources:
+`docs-src/` (chapters, `live.html`, `index.template.html`); after editing, run
+`python tools/build_docs.py`. The laptop dashboard also has Analysis at `/static/analysis.html`.
 
 ## Modes
 
