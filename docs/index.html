@@ -18,17 +18,17 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e2570f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='white' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="assets/brand.css?v=20261212d">
-<link rel="stylesheet" href="assets/site.css?v=20261212d">
-<link rel="stylesheet" href="assets/console.css?v=20261212d">
-<link rel="stylesheet" href="assets/analysis.css?v=20261212d">
-<script src="assets/terms.js?v=20261212d" defer></script>
-<script src="assets/console.js?v=20261212d" defer></script>
-<script src="assets/sim-engine.js?v=20261212d" defer></script>
-<script src="assets/analysis.js?v=20261212d" defer></script>
-<script src="assets/hw.js?v=20261212d" defer></script>
-<script src="assets/sims.js?v=20261212d" defer></script>
-<script src="assets/app.js?v=20261212d" defer></script>
+<link rel="stylesheet" href="assets/brand.css?v=20261212e">
+<link rel="stylesheet" href="assets/site.css?v=20261212e">
+<link rel="stylesheet" href="assets/console.css?v=20261212e">
+<link rel="stylesheet" href="assets/analysis.css?v=20261212e">
+<script src="assets/terms.js?v=20261212e" defer></script>
+<script src="assets/console.js?v=20261212e" defer></script>
+<script src="assets/sim-engine.js?v=20261212e" defer></script>
+<script src="assets/analysis.js?v=20261212e" defer></script>
+<script src="assets/hw.js?v=20261212e" defer></script>
+<script src="assets/sims.js?v=20261212e" defer></script>
+<script src="assets/app.js?v=20261212e" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -1558,6 +1558,20 @@ document.addEventListener('DOMContentLoaded', () => {
       <p class="lede">Do the setup once, one step at a time. Then connect, and this page shows the real flight: people found with exact GPS positions, alerts, analytics and the full log.</p>
     </div>
   </div>
+  <details class="why connect">
+    <summary>Why does the live view use <code>127.0.0.1:8000</code> on my laptop and not this website?</summary>
+    <div class="whybody">
+      <p><b>This website only shows pages.</b> Render serves HTML and JavaScript to your browser; no Python runs there. <b>The ground station</b> (<code>py sar.py drone</code>) runs on your laptop at <code>127.0.0.1:8000</code> and does the real work: it pulls photos and GPS from the Pi, detects people, works out coordinates, saves flights and sends alerts. <b>Connect</b> lets this page show that laptop's data.</p>
+      <ul>
+        <li><b>Render can't reach the drone.</b> The Pi is on your phone hotspot (<code>sardrone.local</code>, 192.168.x.x): private addresses only devices on the same hotspot can see.</li>
+        <li><b>Search areas often have no internet.</b> Laptop and Pi talk directly over the hotspot, so it keeps working offline (except the optional AI check and Telegram).</li>
+        <li><b>Speed.</b> Pi → laptop is milliseconds; Pi → internet → cloud → you adds delay, uses mobile data and breaks when the signal drops.</li>
+        <li><b>Render's free plan</b> puts Python servers to sleep and doesn't keep saved files (flights, photos).</li>
+        <li><b>Privacy.</b> Photos of people stay on your laptop.</li>
+      </ul>
+      <p class="muted">A cloud ground station is possible later (Pi uploads over mobile data to a paid server with storage and login), but it needs reliable internet at the search site.</p>
+    </div>
+  </details>
   <div class="connect">
     <div class="card2">
       <div class="connrow">

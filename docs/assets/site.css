@@ -1897,3 +1897,26 @@ details.more > summary {
   cursor: pointer;
   font-weight: 600;
 }
+
+details.why {
+  margin-top: 14px;
+}
+details.why > summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--sar-accent);
+  border-radius: var(--radius);
+  background: var(--sar-card);
+  font-weight: 600;
+}
+details.why[open] > summary {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+details.why .whybody {
+  padding: 4px 16px 10px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--sar-card);
+}
