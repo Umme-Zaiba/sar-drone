@@ -17,20 +17,18 @@ docs/    documentation website (static HTML)
 ## Quick start on Windows 11 (no hardware needed)
 
 ```powershell
-gh auth login
-gh repo clone Umme-Zaiba/sar-drone
-cd sar-drone
-py -3.12 -m venv .venv
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-copy edge\.env.sim.example edge\.env
-copy ground\.env.example ground\.env
-python -m pytest -q tests
-python sar.py sim
+D:
+cd D:\
+git clone https://github.com/Umme-Zaiba/sar-drone.git
+cd D:\sar-drone
+py -3.12 sar.py setup
+py sar.py sim
 ```
 
-macOS: same steps with `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp`.
+`setup` creates `.venv` if missing, installs only missing packages, creates the `.env` files if
+missing and runs the tests; it is safe to run again. `py sar.py update` = `git pull` + the same.
+No activation needed: every `sar.py` command switches to `.venv` by itself. On the Pi:
+`python3 sar.py update` (pulls, installs, restarts `sar-edge`). macOS: `python3.12 sar.py setup`.
 
 `python sar.py sim` starts a simulated drone (simulated Pixhawk sending real MAVLink over UDP +
 synthetic camera) and the ground station, then opens http://127.0.0.1:8000. Within about two

@@ -8,7 +8,13 @@
     python sar.py edge     DRONE MODE (Pi side): run the edge service with edge/.env.
                            On the Pi this normally runs under systemd instead.
     python sar.py check    Diagnose: Python version, packages, and whether the edge answers.
+    python sar.py setup    First-time install: create .venv if missing, install only what is
+                           missing, create the .env files if missing, run the tests.
+    python sar.py update   git pull, then the same as setup. On a Raspberry Pi it also restarts
+                           the drone service.
 
+No need to activate the venv: every command switches to .venv by itself once it exists.
+Start with any Python 3.11-3.13, e.g. on Windows:  py -3.12 sar.py setup
 Ctrl+C stops everything that was started.
 """
 
@@ -28,6 +34,78 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable  # the Python running this script (your venv)
+VENV = ROOT / ".venv"
+VPY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+IS_PI = "raspberry pi" in (
+    Path("/proc/device-tree/model").read_text(errors="ignore").lower()
+    if Path("/proc/device-tree/model").exists()
+    else ""
+)
+
+
+def in_venv() -> bool:
+    return VENV.exists() and Path(sys.prefix).resolve() == VENV.resolve()
+
+
+def sh(cmd: list) -> int:
+    print("[sar] $ " + " ".join(str(c) for c in cmd), flush=True)
+    return subprocess.run([str(c) for c in cmd], cwd=ROOT).returncode
+
+
+def setup(pi: bool) -> int:
+    """Idempotent: anything already there is kept; pip skips what is already installed."""
+    if not VPY.exists():
+        if sys.version_info < (3, 10):
+            print(f"[sar] Python {sys.version.split()[0]} is too old; use 3.11-3.13 (py -3.12)")
+            return 1
+        if sys.version_info[:2] > (3, 13):
+            print(
+                f"[sar] Python {sys.version.split()[0]}: newer than tested (3.11-3.13); continuing"
+            )
+        cmd = [sys.executable, "-m", "venv", VENV]
+        if pi:
+            cmd.insert(3, "--system-site-packages")  # picamera2 comes from apt
+        if sh(cmd):
+            return 1
+    else:
+        print(f"[sar] .venv already exists: {VENV}")
+    if sh([VPY, "-m", "pip", "install", "-q", "--upgrade", "pip"]):
+        return 1
+    reqs = "edge/requirements.txt" if pi else "requirements-dev.txt"
+    if sh([VPY, "-m", "pip", "install", "-q", "-r", reqs]):
+        return 1
+    sh([VPY, "-m", "pip", "check"])
+    envs = (
+        [("edge/.env.pi.example", "edge/.env")]
+        if pi
+        else [
+            ("edge/.env.sim.example", "edge/.env"),
+            ("ground/.env.example", "ground/.env"),
+        ]
+    )
+    for src, dst in envs:
+        if (ROOT / dst).exists():
+            print(f"[sar] {dst} already exists: kept as it is")
+        else:
+            text = (ROOT / src).read_text(encoding="utf-8")
+            (ROOT / dst).write_text(text.replace("/home/pi", str(Path.home())), encoding="utf-8")
+            print(f"[sar] created {dst} from {src}")
+    if pi:
+        return 0
+    return sh([VPY, "-m", "pytest", "-q", "tests"])
+
+
+def update(pi: bool) -> int:
+    if (ROOT / ".git").exists() and sh(["git", "pull", "--ff-only"]):
+        print("[sar] git pull failed. If it says local changes would be overwritten, run")
+        print("      git stash   and then this command again.")
+        return 1
+    rc = setup(pi)
+    if rc == 0 and pi:
+        rc = sh(["sudo", "systemctl", "restart", "sar-edge"])
+        ok = wait_http("http://localhost:5000/health", 30)
+        print("[sar] edge /health " + ("answers: Pi is ready" if ok else "does not answer yet"))
+    return rc
 
 
 def spawn(folder: str, module: str, env: dict) -> subprocess.Popen:
@@ -110,6 +188,7 @@ def simulation(mavlink: str, open_browser: bool) -> None:
 def check() -> None:
     ok = sys.version_info >= (3, 10)
     print(f"Python {sys.version.split()[0]}  {'OK' if ok else 'NEED 3.10+'}  ({PY})")
+    print("venv: " + (f"{VENV} (in use)" if in_venv() else "not in use: run  python sar.py setup"))
     for mod in ["fastapi", "uvicorn", "pymavlink", "PIL", "numpy", "requests"]:
         print(
             f"  {mod:10s} "
@@ -143,9 +222,23 @@ def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("command", choices=["sim", "sitl", "drone", "edge", "check"])
+    ap.add_argument("command", choices=["sim", "sitl", "drone", "edge", "check", "setup", "update"])
     ap.add_argument("--no-browser", action="store_true", help="do not open the dashboard")
+    ap.add_argument("--pi", action="store_true", help="setup/update for the Raspberry Pi")
     a = ap.parse_args()
+    if a.command in ("setup", "update"):
+        pi = a.pi or IS_PI
+        sys.exit(setup(pi) if a.command == "setup" else update(pi))
+    if not in_venv():
+        if not VPY.exists():
+            print("[sar] No .venv yet. Run this once first:  py -3.12 sar.py setup")
+            sys.exit(1)
+        child = subprocess.Popen([str(VPY), str(ROOT / "sar.py"), *sys.argv[1:]])
+        while True:  # Ctrl+C reaches the child too; wait for it to stop cleanly
+            try:
+                sys.exit(child.wait())
+            except KeyboardInterrupt:
+                continue
     if a.command == "sim":
         simulation("sim", not a.no_browser)
     elif a.command == "sitl":

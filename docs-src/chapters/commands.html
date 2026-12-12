@@ -1,7 +1,7 @@
 <!-- commands | Windows 11 command book |  -->
 <h1>Windows 11 command book</h1>
 <p class="lede">Every command you need, in order, for PowerShell on Windows 11. Each block has a Copy button. macOS equivalents are at the end. Lines starting with <code>#</code> are comments.</p>
-<div class="note"><b>Before you start:</b> open <b>Windows Terminal</b> (or PowerShell). When a step says "new terminal", open a new tab and run <code>.\.venv\Scripts\Activate.ps1</code> in the <code>sar-drone</code> folder first. The prompt shows <code>(.venv)</code> when the virtual environment is active.</div>
+<div class="note"><b>Before you start:</b> open <b>Windows Terminal</b> (or PowerShell). Run every command from the project folder (<code>cd D:\sar-drone</code>). You never need to activate the virtual environment: <code>py sar.py …</code> switches to <code>.venv</code> by itself.</div>
 
 <h2 id="setup">1. One-time laptop setup</h2>
 <h3>Install tools</h3>
@@ -18,17 +18,23 @@ gh --version</code></pre>
 cd D:\
 git clone https://github.com/Umme-Zaiba/sar-drone.git
 cd D:\sar-drone</code></pre>
-<h3>Virtual environment and packages</h3>
+<h3>Install everything (one command)</h3>
+<pre><code>py -3.12 sar.py setup</code></pre>
+<p>Creates <code>.venv</code> if it is missing, updates pip, installs only missing packages, creates <code>edge\.env</code> and <code>ground\.env</code> if they are missing, and runs the tests. Safe to run again at any time. No activation needed: every <code>sar.py</code> command uses <code>.venv</code> by itself.</p>
+<h3>Check what is already installed</h3>
+<pre><code>py -0p
+Test-Path .venv
+py sar.py check
+.venv\Scripts\python -m pip list
+.venv\Scripts\python -m pip check</code></pre>
+<p><code>py -0p</code> lists every Python on Windows. <code>check</code> shows OK or MISSING per package. <code>pip check</code> should say <b>No broken requirements found</b>.</p>
+<details><summary>The same thing by hand (what <code>setup</code> runs)</summary>
 <pre><code>py -3.12 -m venv .venv
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements-dev.txt</code></pre>
-<p><code>Set-ExecutionPolicy</code> is needed once so PowerShell may run the venv's activation script.</p>
-<h3>Settings files</h3>
-<pre><code>copy edge\.env.sim.example edge\.env
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+copy edge\.env.sim.example edge\.env
 copy ground\.env.example ground\.env
-notepad ground\.env</code></pre>
+.venv\Scripts\python -m pytest -q tests</code></pre></details>
 <h3>Check everything</h3>
 <pre><code>python -m pytest -q tests
 python sar.py check</code></pre>
@@ -130,11 +136,8 @@ git add -A
 git commit -m "feat: describe the change"
 git push</code></pre>
 <p>On the Windows laptop, get the latest:</p>
-<pre><code>D:
-cd D:\sar-drone
-git pull
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt</code></pre>
+<pre><code>cd D:\sar-drone
+py sar.py update</code></pre>
 <p>Deploy to the Pi:</p>
 <pre><code>ssh pi@sardrone.local "cd ~/sar-drone && git pull && ~/sar-drone/.venv/bin/pip install -r edge/requirements.txt && sudo systemctl restart sar-edge"</code></pre>
 
@@ -169,7 +172,7 @@ SUPABASE_KEY=</code></pre>
 <tbody>
 <tr><td><code>Activate.ps1 cannot be loaded</code></td><td><code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code></td></tr>
 <tr><td><code>py</code> or <code>git</code> not found</td><td>Close and reopen the terminal after <code>winget install</code></td></tr>
-<tr><td><code>ModuleNotFoundError</code></td><td>Venv not active: <code>.\.venv\Scripts\Activate.ps1</code>, then <code>pip install -r requirements-dev.txt</code></td></tr>
+<tr><td><code>ModuleNotFoundError</code> or <code>MISSING</code></td><td><code>py sar.py setup</code> (installs only what is missing)</td></tr>
 <tr><td>Port 5000 or 8000 already in use</td><td><code>Get-NetTCPConnection -LocalPort 5000 | Select OwningProcess</code>, then <code>Stop-Process -Id &lt;id&gt;</code></td></tr>
 <tr><td>Dashboard shows "link: down"</td><td><code>curl.exe http://sardrone.local:5000/health</code>; check hotspot, <code>SAR_EDGE_URL</code>, firewall</td></tr>
 <tr><td><code>sardrone.local</code> not found</td><td>Use the Pi's IP address in <code>SAR_EDGE_URL</code></td></tr>
@@ -182,11 +185,6 @@ SUPABASE_KEY=</code></pre>
 <pre><code>brew install python@3.12 git
 git clone https://github.com/Umme-Zaiba/sar-drone.git
 cd sar-drone
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp edge/.env.sim.example edge/.env
-cp ground/.env.example ground/.env
-python -m pytest -q tests
-python sar.py sim</code></pre>
+python3.12 sar.py setup
+python3 sar.py sim</code></pre>
 <p>SITL on macOS runs natively: <code>Tools/environment_install/install-prereqs-mac.sh -y</code> in the ardupilot folder, then the same <code>sim_vehicle.py</code> command.</p>

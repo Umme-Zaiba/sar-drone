@@ -26,11 +26,8 @@ winget install -e --id GitHub.cli
 gh auth login
 gh repo clone Umme-Zaiba/sar-drone
 cd sar-drone
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-python -m pytest -q tests
-python sar.py sim</code></pre>
+py -3.12 sar.py setup
+py sar.py sim</code></pre>
 <p>The repository is public, so <code>git clone</code> works without logging in. To push changes, sign in with <code>gh auth login</code> as an account with write access.</p>
 
 <h2>Daily loop</h2>
