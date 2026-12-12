@@ -14,9 +14,10 @@ winget install -e --id Microsoft.VisualStudioCode</code></pre>
 git --version
 gh --version</code></pre>
 <h3>Get the code (public repository, no login needed)</h3>
-<pre><code>cd $HOME
+<pre><code>D:
+cd D:\
 git clone https://github.com/Umme-Zaiba/sar-drone.git
-cd sar-drone</code></pre>
+cd D:\sar-drone</code></pre>
 <h3>Virtual environment and packages</h3>
 <pre><code>py -3.12 -m venv .venv
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
@@ -129,7 +130,8 @@ git add -A
 git commit -m "feat: describe the change"
 git push</code></pre>
 <p>On the Windows laptop, get the latest:</p>
-<pre><code>cd $HOME\sar-drone
+<pre><code>D:
+cd D:\sar-drone
 git pull
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt</code></pre>
