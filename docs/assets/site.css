@@ -1876,3 +1876,24 @@ details.step .body ul {
     padding-left: 16px;
   }
 }
+
+.prelim {
+  margin: 10px 0 4px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--sar-bg-subtle);
+  border: 1px dashed var(--sar-border-strong);
+  color: var(--muted);
+  font-size: 14.5px;
+}
+details.step .badge.pre {
+  border-style: dashed;
+  color: var(--muted);
+}
+details.more {
+  margin: 10px 0;
+}
+details.more > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
