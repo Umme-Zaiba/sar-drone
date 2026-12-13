@@ -11,6 +11,12 @@
                       mediumThreshold }
      ctx.activeSource() -> 'live' | 'sim'
      ctx.focusPerson = { source, id } | null    opened on mount / refresh, then cleared
+     ctx.groundBase?() -> ground station URL for History ('' = this page's own server)
+     ctx.history?() -> this browser's run list (practice flights, live connections)
+     ctx.clearHistory?(origin?)
+
+   Tabs: People found (one page per person) · History (every flight and practice run) · Logs.
+   Every person, run and log says where it came from: Simulation or Real drone.
 
    Honesty rules this file follows (see docs: "What the numbers mean"):
    - The detector score is a ranking score, not a calibrated probability.
@@ -76,6 +82,46 @@
           second: '2-digit',
         })
       : '—';
+
+  const when = (ms) =>
+    ms
+      ? new Date(ms).toLocaleString([], {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '—';
+  /** 'sim' or 'real': the practice flight, a ground station started with `sar.py sim`, or the
+      real drone. */
+  const originOf = (srcId, state) =>
+    srcId === 'sim' || /sim|sitl/i.test(state?.mode || '') ? 'sim' : 'real';
+  const ORIGIN = { sim: 'Simulation', real: 'Real drone' };
+  const badge = (o) => `<span class="sara-origin o-${o}">${ORIGIN[o]}</span>`;
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const csvCell = (v) => {
+    const t = String(v ?? '');
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  async function getJSON(url) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.json();
+    } finally {
+      clearTimeout(t);
+    }
+  }
 
   /* ---------------- evidence model ---------------- */
   /** Everything the page knows about one incident, computed once per refresh. */
@@ -318,35 +364,71 @@
       sigList = '',
       sigDetail = '',
       sigTop = '';
+    let tab = 'people',
+      past = null, // a stored flight opened from History: { flight, src }
+      flights = null, // ground station's flight list, or { error }
+      logLevel = 'info',
+      logText = '',
+      histFilter = 'all',
+      sigLogs = '',
+      histAt = 0;
     root.classList.add('sara');
     root.innerHTML = `
       <div class="sara-head">
         <div>
           <h1 class="sara-title">Analysis</h1>
-          <p class="sara-sub">Who was found, how sure we are, and where to send the team.</p>
+          <p class="sara-sub">Who was found, how sure we are, where to send the team, and every flight so far.</p>
         </div>
         <div class="sara-seg" role="group" aria-label="Data from">
           <button type="button" data-src="sim">Practice flight</button>
           <button type="button" data-src="live">Live drone</button>
         </div>
       </div>
-      <section class="sara-sum" aria-label="Flight summary"></section>
-      <div class="sara-body">
-        <nav class="sara-list" aria-label="People found, most urgent first"></nav>
-        <article class="sara-detail" aria-live="polite">
-          <div class="sara-d-main"></div>
-          <div class="sara-d-where card" hidden>
-            <h2>Where</h2>
-            <div class="sara-coords"></div>
-            <div class="sara-map" role="img" aria-label="Map with the estimated position and its uncertainty circle"></div>
-          </div>
-          <div class="sara-d-photos"></div>
-        </article>
+      <div class="sara-tabs" role="tablist" aria-label="Analysis sections">
+        <button type="button" role="tab" data-tab="people">People found</button>
+        <button type="button" role="tab" data-tab="history">History</button>
+        <button type="button" role="tab" data-tab="logs">Logs</button>
+      </div>
+      <div class="sara-pane" data-pane="people">
+        <div class="sara-pastbar card" hidden></div>
+        <section class="sara-sum" aria-label="Flight summary"></section>
+        <div class="sara-body">
+          <nav class="sara-list" aria-label="People found, most urgent first"></nav>
+          <article class="sara-detail" aria-live="polite">
+            <div class="sara-d-main"></div>
+            <div class="sara-d-where card" hidden>
+              <h2>Where</h2>
+              <div class="sara-coords"></div>
+              <div class="sara-map" role="img" aria-label="Map with the estimated position and its uncertainty circle"></div>
+            </div>
+            <div class="sara-d-photos"></div>
+          </article>
+        </div>
+      </div>
+      <div class="sara-pane" data-pane="history" hidden></div>
+      <div class="sara-pane" data-pane="logs" hidden>
+        <div class="sara-logbar">
+          <label>Show <select data-loglevel>
+            <option value="debug">Everything</option>
+            <option value="info" selected>Normal and above</option>
+            <option value="warn">Warnings and problems</option>
+            <option value="alert">People found only</option>
+          </select></label>
+          <label>Search <input type="search" data-logtext placeholder="e.g. battery, #2, AI"></label>
+          <button type="button" class="btn" data-logdl>Download log</button>
+        </div>
+        <p class="sara-note sara-logsrc"></p>
+        <div class="sara-logwrap"><table class="sara-log"><thead><tr><th>Time</th><th>Level</th><th>Part</th><th>What happened</th><th>Details</th></tr></thead><tbody></tbody></table></div>
       </div>`;
     const $ = (s) => root.querySelector(s);
 
     function source() {
+      if (srcId === 'past' && past) return past.src;
       return ctx.sources?.[srcId] || { snapshots: [], state: null };
+    }
+    function origin() {
+      if (srcId === 'past' && past) return past.flight.mode === 'simulation' ? 'sim' : 'real';
+      return originOf(srcId, source().state);
     }
     function incidents() {
       const src = source();
@@ -355,6 +437,7 @@
         return { inc, ev, d: decide(inc, ev, S) };
       });
     }
+    const base = () => (ctx.groundBase ? ctx.groundBase() || '' : '').replace(/\/$/, '');
 
     /* ----- summary + ranked list ----- */
     function renderTop(rows) {
@@ -380,19 +463,20 @@
           area.m2 >= 10000 ? `${(area.m2 / 10000).toFixed(2)} ha` : `${Math.round(area.m2)} m²`,
           `At least this much ground passed under the camera (flight track × camera footprint at ${Math.round(area.alt)} m). A lower bound; seeing ground is not the same as searching it well.`,
         ]);
+      tiles.unshift(['Data from', ORIGIN[origin()], 'Simulation or the real drone']);
       const sig = JSON.stringify(tiles) + srcId + src.connected;
       if (sig === sigTop) return;
       sigTop = sig;
       $('.sara-sum').innerHTML = !src.connected
         ? `<div class="sara-empty">${
             srcId === 'live'
-              ? 'The live drone is not connected. Connect it on the <b>Live drone</b> page, or switch to <b>Practice flight</b>.'
-              : 'The practice flight has not started yet. Open <b>Simulation</b> to start it.'
+              ? `The live drone is not connected. ${ctx.go ? '<button type="button" class="btn" data-go="#/live">Connect the drone</button>' : ''} Past flights are under <b>History</b>.`
+              : `The practice flight has not started. ${ctx.go ? '<button type="button" class="btn primary" data-go="#/sim">Go to Simulation and press Start</button>' : ''}`
           }</div>`
         : tiles
             .map(
               ([k, v, t]) =>
-                `<div class="sara-tile" title="${esc(t)}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`,
+                `<div class="sara-tile${k === 'Data from' ? ` o-${origin()}` : ''}" title="${esc(t)}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`,
             )
             .join('');
     }
@@ -408,7 +492,9 @@
             r.inc.hits,
             r.inc.description,
           ]),
-        ) + selId;
+        ) +
+        selId +
+        origin();
       if (sig === sigList) return;
       sigList = sig;
       const el = $('.sara-list');
@@ -421,6 +507,7 @@
                 d,
               }) => `<li><button type="button" class="sara-item tone-${d.tone}" data-id="${inc.id}" aria-current="${inc.id === selId}">
                 <span class="sara-item-top"><b>Person #${inc.id}</b><span class="sara-pill tone-${d.tone}">${esc(d.action)}</span></span>
+                <span class="sara-item-src">${badge(origin())} <code>${(+inc.lat).toFixed(5)}, ${(+inc.lon).toFixed(5)}</code></span>
                 <span class="sara-item-desc">${esc(inc.description || '')}</span>
                 <span class="sara-item-meta">Decision score ${d.score}/100 · seen ${inc.hits}× · <span data-ago="${inc.id}"></span></span>
               </button></li>`,
@@ -482,7 +569,7 @@
         <div class="card sara-decision tone-${d.tone}">
           <div class="sara-dec-top">
             <div>
-              <p class="sara-k">Person #${inc.id} · recommended action</p>
+              <p class="sara-k">${badge(origin())} Person #${inc.id} · recommended action</p>
               <h2 class="sara-action">${esc(d.action)}</h2>
               <p class="sara-reason">${esc(d.reason)}</p>
             </div>
@@ -498,6 +585,8 @@
             <p class="sara-note">This is a <b>rule-based summary of the evidence</b>, not a calibrated probability. 70 or more with a confirming AI check or 3+ sightings → "Send a team now". The onboard detector's score ranks detections, but raw scores from detectors like this are not true "% chance" values until they are checked against real field data. The AI double-check is a separate opinion and can be wrong, especially on small, top-down views.</p>
           </details>
         </div>
+
+        ${renderGlance(inc, ev, d)}
 
         <div class="card sara-state">
           <h2>State of the person</h2>
@@ -517,6 +606,37 @@
           </dl>
           <p class="sara-note">Injuries, breathing and consciousness cannot be judged from a 30 m photo. The team must assess the person on arrival.</p>
         </div>`;
+    }
+
+    /** The facts a rescuer asks for first, all in one place. */
+    function renderGlance(inc, ev, d) {
+      const src = source();
+      const aiConf = num(inc.ai_confidence);
+      const ai =
+        inc.verified === 1
+          ? `Says person${aiConf != null ? `, ${pct(aiConf)} sure` : ''}`
+          : inc.verified === 0
+            ? `Says no person${aiConf != null ? `, ${pct(aiConf)} sure` : ''}`
+            : 'Not run (off, skipped or waiting)';
+      const flight = src.state?.flight_id;
+      const status =
+        {
+          new: 'New: waiting for a decision',
+          confirmed: 'Confirmed by an operator',
+          rescued: 'Rescued',
+          dismissed: 'Marked false alarm',
+        }[inc.status] || inc.status;
+      return `<div class="card sara-glance">
+        <h2>At a glance <small>Person #${inc.id}</small></h2>
+        <dl class="sara-glist">
+          <div><dt>Source</dt><dd>${badge(origin())}${flight ? ` <small>flight ${esc(flight)}</small>` : ''}</dd></div>
+          <div><dt>GPS location</dt><dd><code>${(+inc.lat).toFixed(7)}, ${(+inc.lon).toFixed(7)}</code> <small>± ${Math.round(ev.radius)} m (95%) · ${dmsPair(+inc.lat, +inc.lon)}</small></dd></div>
+          <div><dt>Confidence</dt><dd><b>${d.score}/100</b> decision score <small>· detector best ${pct(ev.best)}, average ${pct(ev.mean)} · AI double-check: ${esc(ai)}</small></dd></div>
+          <div><dt>Description</dt><dd>${inc.description ? esc(inc.description) : '<span class="unk">None yet: the AI double-check gives the description, and it was off or has not run.</span>'}</dd></div>
+          <div><dt>Status</dt><dd>${esc(status)}</dd></div>
+          <div><dt>Seen</dt><dd>${ev.hits}× between ${clock(inc.first_seen)} and ${clock(inc.last_seen)}</dd></div>
+        </dl>
+      </div>`;
     }
 
     function renderCoords(inc, ev) {
@@ -649,6 +769,268 @@
       return null;
     }
 
+    /* ----- CSV of the people on screen (or of a stored flight) ----- */
+    function peopleCsv() {
+      const src = source(),
+        o = ORIGIN[origin()];
+      const head = [
+        'person',
+        'source',
+        'flight',
+        'latitude',
+        'longitude',
+        'radius_95_m',
+        'decision_score',
+        'recommended_action',
+        'detector_best',
+        'ai_double_check',
+        'ai_confidence',
+        'description',
+        'status',
+        'times_seen',
+        'first_seen',
+        'last_seen',
+        'google_maps',
+      ];
+      const iso = (t) => (t ? new Date(t * 1000).toISOString() : '');
+      const lines = incidents().map(({ inc, ev, d }) =>
+        [
+          inc.id,
+          o,
+          src.state?.flight_id || '',
+          (+inc.lat).toFixed(7),
+          (+inc.lon).toFixed(7),
+          Math.round(ev.radius),
+          d.score,
+          d.action,
+          ev.best.toFixed(2),
+          inc.verified === 1 ? 'person' : inc.verified === 0 ? 'no person' : 'not run',
+          inc.ai_confidence ?? '',
+          inc.description || '',
+          inc.status,
+          ev.hits,
+          iso(inc.first_seen),
+          iso(inc.last_seen),
+          `https://www.google.com/maps/search/?api=1&query=${(+inc.lat).toFixed(7)},${(+inc.lon).toFixed(7)}`,
+        ]
+          .map(csvCell)
+          .join(','),
+      );
+      return [head.join(','), ...lines].join('\n');
+    }
+
+    /* ----- stored flight opened from History ----- */
+    async function openPast(f) {
+      const b = base(),
+        q = encodeURIComponent(f.id);
+      const pastbar = $('.sara-pastbar');
+      pastbar.hidden = false;
+      pastbar.innerHTML = `<p>Loading flight ${esc(f.id)}…</p>`;
+      tab = 'people';
+      try {
+        const [inc, snaps, evs] = await Promise.all([
+          getJSON(`${b}/api/flights/${q}/incidents`),
+          getJSON(`${b}/api/snapshots?flight_id=${q}&limit=1000`),
+          getJSON(`${b}/api/flights/${q}/events?limit=5000`),
+        ]);
+        past = {
+          flight: f,
+          src: {
+            id: 'past',
+            label: `Flight ${f.id}`,
+            connected: true,
+            state: { incidents: inc, flight_id: f.id, mode: f.mode, now: f.ended_at },
+            snapshots: snaps,
+            events: evs,
+            img: (p) => `${b}/media/${p}`,
+            setStatus: null,
+          },
+        };
+        srcId = 'past';
+        selId = null;
+        sigList = sigDetail = sigTop = sigLogs = '';
+      } catch (err) {
+        pastbar.innerHTML = `<p>Could not load flight ${esc(f.id)} from the ground station: ${esc(err.message)}</p>`;
+        return;
+      }
+      refresh();
+    }
+    function renderPastbar() {
+      const bar = $('.sara-pastbar');
+      if (srcId !== 'past' || !past) {
+        bar.hidden = true;
+        return;
+      }
+      const f = past.flight,
+        sm = f.summary || {};
+      bar.hidden = false;
+      bar.innerHTML = `<div class="sara-pastrow">
+          <div><p class="sara-k">${badge(origin())} Stored flight · read only</p>
+          <h2>Flight ${esc(f.id)} <small>${when(f.started_at * 1000)}${sm.duration_s ? ` · ${dur(sm.duration_s)}` : ''}</small></h2></div>
+          <div class="sara-actions"><button type="button" class="btn" data-csv>Download people (CSV)</button><button type="button" class="btn" data-back>Back to ${ctx.sources?.live?.connected ? 'the live drone' : 'current data'}</button></div>
+        </div>`;
+    }
+
+    /* ----- History: every flight and practice run ----- */
+    async function loadFlights() {
+      flights = { loading: true };
+      renderHistory();
+      try {
+        flights = { list: await getJSON(`${base()}/api/flights`) };
+      } catch (err) {
+        flights = { error: err.message };
+      }
+      renderHistory();
+    }
+    const cell = (v, unit = '') => (v == null || v === '' ? '—' : `${v}${unit}`);
+    function flightRow(f) {
+      const sm = f.summary || {},
+        o = f.mode === 'simulation' ? 'sim' : 'real';
+      const end = f.ended_at || f.started_at;
+      const bat =
+        sm.battery_start_v != null
+          ? `${(+sm.battery_start_v).toFixed(1)} → ${(+sm.battery_end_v).toFixed(1)} V`
+          : '—';
+      return `<tr class="o-${o}">
+        <td>${when(f.started_at * 1000)}${f.current ? ' <em class="sara-now">running now</em>' : ''}<small>${esc(f.id)}</small></td>
+        <td>${badge(o)}</td>
+        <td>${sm.duration_s ? dur(sm.duration_s) : dur(Math.max(0, end - f.started_at))}</td>
+        <td><b>${cell(sm.people_found ?? f.incident_count)}</b></td>
+        <td>${cell(sm.confirmed)} / ${cell(sm.rescued)}</td>
+        <td>${cell(sm.false_alarms)}</td>
+        <td>${cell(sm.best_confidence != null ? pct(sm.best_confidence) : null)}</td>
+        <td>${cell(sm.ai_calls)}</td>
+        <td>${cell(sm.frames_analysed)}</td>
+        <td>${cell(sm.connections)}${sm.link_up_pct != null ? `<small>link up ${sm.link_up_pct}%</small>` : ''}</td>
+        <td>${bat}${sm.max_alt_m ? `<small>max ${sm.max_alt_m} m</small>` : ''}</td>
+        <td>${f.details_kept ? 'Full record' : '<span class="unk">Summary only</span>'}</td>
+        <td class="sara-ract">${f.details_kept ? `<button type="button" class="btn" data-open="${esc(f.id)}">Open</button>` : ''}</td>
+      </tr>`;
+    }
+    function runRow(r) {
+      const secs = Math.max(0, (r.last - r.started) / 1000);
+      return `<tr class="o-${r.origin}">
+        <td>${when(r.started)}${r.flightId ? `<small>${esc(r.flightId)}</small>` : ''}</td>
+        <td>${badge(r.origin)}</td>
+        <td>${r.source === 'sim' ? 'Practice flight (this browser)' : `Connected to ${esc(r.url || 'ground station')}`}</td>
+        <td>${dur(secs)}</td>
+        <td><b>${r.people}</b></td>
+        <td>${r.confirmed} / ${r.rescued}</td>
+        <td>${r.falseAlarms}</td>
+        <td>${r.bestConfidence ? pct(r.bestConfidence) : '—'}</td>
+        <td>${r.aiChecks}</td>
+        <td>${cell(r.frames)}</td>
+      </tr>`;
+    }
+    function renderHistory() {
+      const pane = $('[data-pane="history"]');
+      if (tab !== 'history') return;
+      const keep = (o) => histFilter === 'all' || histFilter === o;
+      const fl = flights?.list?.filter((f) => keep(f.mode === 'simulation' ? 'sim' : 'real'));
+      const runs = (ctx.history?.() || []).filter((r) => keep(r.origin));
+      const where = base() || 'this ground station';
+      let stored;
+      if (!flights || flights.loading) stored = `<p class="sara-note">Reading ${esc(where)} …</p>`;
+      else if (flights.error)
+        stored = `<p class="sara-empty">The ground station at <b>${esc(where)}</b> is not answering (${esc(flights.error)}). Start it on the laptop with <code>py sar.py drone</code> (or <code>py sar.py sim</code>), then press <b>Refresh</b>. Its database keeps every real flight even when this page is closed.</p>`;
+      else if (!fl.length) stored = '<p class="sara-empty">No flights stored yet.</p>';
+      else
+        stored = `<div class="sara-tablewrap"><table class="sara-hist"><thead><tr><th>Started</th><th>Source</th><th>Length</th><th>People found</th><th>Confirmed / rescued</th><th>False alarms</th><th>Best score</th><th>AI checks</th><th>Photos analysed</th><th>Connections</th><th>Battery</th><th>Saved</th><th></th></tr></thead><tbody>${fl.map(flightRow).join('')}</tbody></table></div>`;
+      pane.innerHTML = `
+        <div class="sara-histbar">
+          <div class="sara-seg" role="group" aria-label="Show">
+            ${[
+              ['all', 'All'],
+              ['real', 'Real drone'],
+              ['sim', 'Simulation'],
+            ]
+              .map(
+                ([k, l]) =>
+                  `<button type="button" data-hfilter="${k}" aria-pressed="${histFilter === k}">${l}</button>`,
+              )
+              .join('')}
+          </div>
+          <button type="button" class="btn" data-hrefresh>Refresh</button>
+        </div>
+        <section class="card">
+          <h2>Stored on the laptop <small>ground station database (SQLite: ground/data/sar.db)</small></h2>
+          <p class="sara-note">One row per time the ground station was started. Real-drone flights keep <b>everything</b>: every person, GPS position, score, AI description, photo and log line; open one to see it. Simulation runs keep only this summary row.</p>
+          ${stored}
+        </section>
+        ${
+          ctx.history
+            ? `<section class="card">
+          <h2>Seen in this browser <small>${runs.length} ${runs.length === 1 ? 'entry' : 'entries'}</small></h2>
+          <p class="sara-note">One row per practice flight and per connection to the drone from this page. Practice flights are not saved; this summary is all that is kept.</p>
+          ${
+            runs.length
+              ? `<div class="sara-tablewrap"><table class="sara-hist"><thead><tr><th>Started</th><th>Source</th><th>What</th><th>Length</th><th>People found</th><th>Confirmed / rescued</th><th>False alarms</th><th>Best score</th><th>AI checks</th><th>Photos analysed</th></tr></thead><tbody>${runs.map(runRow).join('')}</tbody></table></div>
+                 <div class="sara-actions"><button type="button" class="btn" data-hclear="sim">Clear practice entries</button></div>`
+              : '<p class="sara-empty">Nothing yet.</p>'
+          }
+        </section>`
+            : ''
+        }`;
+    }
+
+    /* ----- Logs ----- */
+    const LV = { debug: 0, info: 1, warn: 2, error: 3, alert: 4 };
+    function logEvents() {
+      return source().events || [];
+    }
+    function renderLogs() {
+      if (tab !== 'logs') return;
+      const all = logEvents();
+      const min = LV[logLevel] ?? 1,
+        q = logText.trim().toLowerCase();
+      const shown = all
+        .filter(
+          (e) =>
+            (LV[e.level] ?? 1) >= min &&
+            (!q ||
+              `${e.source} ${e.event} ${JSON.stringify(e.data || {})}`.toLowerCase().includes(q)),
+        )
+        .slice(-500)
+        .reverse();
+      const sig = `${srcId}|${all.length}|${all[all.length - 1]?.seq}|${logLevel}|${q}`;
+      if (sig === sigLogs) return;
+      sigLogs = sig;
+      const o = origin();
+      $('.sara-logsrc').innerHTML = `${badge(o)} ${
+        srcId === 'past'
+          ? `Stored log of flight ${esc(past.flight.id)}.`
+          : srcId === 'sim'
+            ? 'Practice flight log. Not saved: it is gone when the page reloads.'
+            : o === 'real'
+              ? 'Live log from the ground station. It is also saved on the laptop (ground/data/flights/&lt;flight&gt;/events.jsonl) and can be opened later from History.'
+              : 'Ground station running a simulation. Its log is deleted when it stops.'
+      } Showing ${shown.length} of ${all.length} lines, newest first.`;
+      $('.sara-log tbody').innerHTML = shown.length
+        ? shown
+            .map((e) => {
+              const d = Object.entries(e.data || {})
+                .map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`)
+                .join(' · ');
+              return `<tr class="lv-${esc(e.level)}"><td>${clock(e.ts)}</td><td><span class="sara-lv">${esc(e.level)}</span></td><td>${esc(e.source)}</td><td>${esc(e.event)}</td><td><small>${esc(d)}</small></td></tr>`;
+            })
+            .join('')
+        : `<tr><td colspan="5" class="sara-empty">${all.length ? 'No lines match.' : 'No log yet for this source.'}</td></tr>`;
+    }
+
+    function showTab() {
+      for (const b of root.querySelectorAll('[data-tab]')) {
+        b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+        b.classList.toggle('on', b.dataset.tab === tab);
+      }
+      for (const p of root.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== tab;
+      if (tab === 'history') {
+        renderHistory();
+        if (!flights || flights.error) loadFlights();
+      }
+      if (tab === 'logs') renderLogs();
+      if (tab === 'people' && map) map.invalidateSize();
+    }
+
     function tickAgo(rows) {
       for (const { inc, ev } of rows)
         for (const n of root.querySelectorAll(`[data-ago="${inc.id}"]`))
@@ -677,19 +1059,54 @@
         selId = rows[0]?.inc.id ?? null;
         shotId = null;
       }
+      renderPastbar();
       renderTop(rows);
       renderList(rows);
       renderDetail(rows);
       tickAgo(rows);
+      renderLogs();
     }
 
     root.addEventListener('click', async (e) => {
       const t = e.target.closest('button,[data-src]');
       if (!t || !root.contains(t)) return;
-      if (t.dataset.src) {
-        srcId = t.dataset.src;
+      if (t.dataset.tab) {
+        tab = t.dataset.tab;
+        showTab();
+      } else if (t.dataset.go) ctx.go?.(t.dataset.go);
+      else if (t.dataset.open) {
+        const f = flights?.list?.find((x) => x.id === t.dataset.open);
+        if (f) openPast(f).then(showTab);
+      } else if (t.hasAttribute('data-back')) {
+        past = null;
+        srcId = ctx.activeSource?.() || 'sim';
         selId = null;
-        sigList = sigDetail = sigTop = '';
+        sigList = sigDetail = sigTop = sigLogs = '';
+        refresh();
+      } else if (t.hasAttribute('data-csv')) {
+        download(`sar-people-${source().state?.flight_id || srcId}.csv`, peopleCsv(), 'text/csv');
+      } else if (t.dataset.hfilter) {
+        histFilter = t.dataset.hfilter;
+        renderHistory();
+      } else if (t.hasAttribute('data-hrefresh')) loadFlights();
+      else if (t.dataset.hclear) {
+        ctx.clearHistory?.(t.dataset.hclear);
+        renderHistory();
+      } else if (t.hasAttribute('data-logdl')) {
+        download(
+          `sar-log-${source().state?.flight_id || srcId}.jsonl`,
+          logEvents()
+            .map((x) => JSON.stringify(x))
+            .join('\n'),
+          'application/x-ndjson',
+        );
+      } else if (t.dataset.src) {
+        srcId = t.dataset.src;
+        past = null;
+        selId = null;
+        sigList = sigDetail = sigTop = sigLogs = '';
+        if (tab === 'history') tab = 'people';
+        showTab();
         refresh();
       } else if (t.dataset.id) {
         selId = +t.dataset.id;
@@ -732,6 +1149,12 @@
         setTimeout(() => (t.textContent = old), 1600);
       }
     });
+    root.addEventListener('input', (e) => {
+      if (e.target.matches('[data-loglevel]')) logLevel = e.target.value;
+      else if (e.target.matches('[data-logtext]')) logText = e.target.value;
+      else return;
+      renderLogs();
+    });
     // arrow keys move through the ranked list
     root.addEventListener('keydown', (e) => {
       const b = e.target.closest('.sara-item');
@@ -749,6 +1172,10 @@
       ctx.on?.('data', (e) => {
         const id = e?.detail ?? e;
         if (id === srcId || id == null) refresh();
+        if (tab === 'history' && ctx.history && Date.now() - histAt > 5000) {
+          histAt = Date.now();
+          renderHistory();
+        }
       }),
       ctx.on?.('settings', () => {
         sigDetail = sigTop = '';
@@ -756,10 +1183,12 @@
       }),
     ];
     refresh();
+    showTab();
     return {
       refresh: () => {
         if (map) map.invalidateSize();
         refresh();
+        if (tab === 'history') loadFlights();
       },
       stop() {
         for (const f of offs) if (typeof f === 'function') f();

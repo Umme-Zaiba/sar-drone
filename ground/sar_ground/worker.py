@@ -26,7 +26,12 @@ from .geolocation import CameraModel, geolocate, haversine_m
 
 class Worker:
     def __init__(self, cfg, store, detector, verifier=None, alerter=None, mirror=None, log=None):
-        self.cfg, self.store, self.detector, self.verifier = cfg, store, detector, verifier
+        self.cfg, self.store, self.detector, self.verifier = (
+            cfg,
+            store,
+            detector,
+            verifier,
+        )
         self.alerter, self.mirror = alerter, mirror
         self.log = log or EventLog(store.events_path)
         self.stats = Analytics()
@@ -44,6 +49,10 @@ class Worker:
         self._down_since: float | None = None
         self._last_skip_logged: dict[str, float] = {}
         self._last_mode = None
+        self._connections = 0
+        self._battery: list[float] = []  # first and latest battery voltage
+        self._max_alt = 0.0
+        self._last_summary = 0.0
         self.log.add(
             "info",
             "link",
@@ -74,6 +83,7 @@ class Worker:
                 self.log.add("info", "link", "link restored", down_s=round(down, 1))
             else:
                 self.log.add("info", "link", "connected to drone", edge=self.cfg.edge_url)
+            self._connections += 1
             self._down_since = None
         self.state["link"] = "ok"
 
@@ -110,6 +120,13 @@ class Worker:
         frame_ts, frame_id = float(r.headers["X-Frame-Ts"]), r.headers["X-Frame-Id"]
         self._link_up()
         self.state.update(telemetry=tel, last_error=None)
+        if tel.get("battery_v"):
+            self._battery = [
+                self._battery[0] if self._battery else tel["battery_v"],
+                tel["battery_v"],
+            ]
+        if tel.get("alt_rel_m") is not None:
+            self._max_alt = max(self._max_alt, float(tel["alt_rel_m"]))
         if tel.get("mode") != self._last_mode:
             self.log.add(
                 "info",
@@ -134,7 +151,13 @@ class Worker:
             self._last_history = frame_ts
             self.stats.count("history_frames")
             self.stats.count("bytes_saved", len(jpeg))
-            self.log.add("debug", "storage", "history frame saved", path=path, kb=len(jpeg) // 1024)
+            self.log.add(
+                "debug",
+                "storage",
+                "history frame saved",
+                path=path,
+                kb=len(jpeg) // 1024,
+            )
 
         # --- quality gates: a wrong GPS pin is worse than no pin ---
         age = abs(frame_ts - tel.get("ts", 0))
@@ -251,7 +274,12 @@ class Worker:
                     spent_inr=round(self.verifier.budget.spent(), 2),
                 )
             else:
-                self.log.add("warn", "ai", "cloud check skipped", reason=self.verifier.last_status)
+                self.log.add(
+                    "warn",
+                    "ai",
+                    "cloud check skipped",
+                    reason=self.verifier.last_status,
+                )
         inc["id"] = self.store.upsert_incident(inc)
         self.store.add_detection(inc["id"], ts, lat, lon, det, img_path, size)
         self.open_incidents.append(inc)
@@ -280,6 +308,41 @@ class Worker:
         )
         return a
 
+    def summary(self) -> dict:
+        """Totals for the History list. Saved every 5 s, so a crash loses at most 5 s."""
+        inc = self.store.incidents()
+        false = [i for i in inc if i.get("verified") == 0 or i["status"] == "dismissed"]
+        t = self.stats.snapshot(inc)
+        tot = t["totals"]
+        return {
+            "duration_s": t["elapsed_s"],
+            "people_found": len(inc) - len(false),
+            "confirmed": sum(1 for i in inc if i["status"] == "confirmed"),
+            "rescued": sum(1 for i in inc if i["status"] == "rescued"),
+            "false_alarms": len(false),
+            "need_action": sum(1 for i in inc if i["status"] == "new" and i not in false),
+            "frames_analysed": tot["analysed"],
+            "detections": tot["detections"],
+            "ai_calls": tot["ai_calls"],
+            "alerts": tot["alerts"],
+            "connections": self._connections,
+            "link_up_pct": tot["link_up_pct"],
+            "battery_start_v": self._battery[0] if self._battery else None,
+            "battery_end_v": self._battery[-1] if self._battery else None,
+            "max_alt_m": round(self._max_alt, 1),
+            "best_confidence": max((i["best_confidence"] for i in inc), default=None),
+            "detector": self.cfg.detector,
+            "verifier": self.cfg.verifier,
+        }
+
+    def _save_summary(self) -> None:
+        if time.time() - self._last_summary >= 5:
+            self._last_summary = time.time()
+            try:
+                self.store.update_summary(self.summary())
+            except Exception as exc:
+                self._bug(exc)
+
     def run_forever(self) -> None:
         import requests
 
@@ -294,6 +357,7 @@ class Worker:
                 self._link_down(repr(exc))
             except Exception as exc:  # a bug in our own processing: say so, keep running
                 self._bug(exc)
+            self._save_summary()
             time.sleep(max(0.0, period - (time.time() - t0)))
 
     def start(self) -> None:

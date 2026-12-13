@@ -17,10 +17,19 @@
 <div class="tbl"><table class="stack">
 <thead><tr><th>Table</th><th>One row per</th><th>Key columns</th></tr></thead>
 <tbody>
-<tr><td><code>flights</code></td><td>Ground-station run connected to a drone</td><td>id, started_at, edge_url</td></tr>
+<tr><td><code>flights</code></td><td>Ground-station run (real flight or simulation)</td><td>id, started_at, ended_at, edge_url, <b>mode</b> (drone / simulation), <b>summary</b> (JSON: length, people found, confirmed, rescued, false alarms, AI checks, photos analysed, connections, link uptime, battery start/end, highest altitude, best score)</td></tr>
 <tr><td><code>frames</code></td><td>Saved image (history or hit)</td><td>flight_id, frame_ts, kind (history / hit), image_path, lat, lon, alt_rel_m, yaw, battery_v, telemetry_json</td></tr>
-<tr><td><code>incidents</code></td><td>Person found (clustered within 15 m)</td><td>lat, lon, hits, best_confidence, best_image, verified, description, status (new / confirmed / dismissed / rescued)</td></tr>
+<tr><td><code>incidents</code></td><td>Person found (clustered within 15 m)</td><td>lat, lon, hits, best_confidence, best_image, verified, ai_confidence, description, assessment (JSON), status (new / confirmed / dismissed / rescued)</td></tr>
 <tr><td><code>detections</code></td><td>Sighting inside a frame</td><td>incident_id, frame_ts, lat, lon, confidence, source, label, image_path</td></tr>
+</tbody></table></div>
+
+<h2>Real flights vs simulation</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th></th><th>Real drone (<code>py sar.py drone</code>)</th><th>Simulation (<code>py sar.py sim</code>)</th><th>Practice flight (this website)</th></tr></thead>
+<tbody>
+<tr><td><b>Kept</b></td><td>Everything: people, GPS positions, scores, AI description, every photo, telemetry, the full log (<code>flights/&lt;id&gt;/events.jsonl</code>)</td><td>One <code>flights</code> row with the summary</td><td>One summary line in this browser (localStorage)</td></tr>
+<tr><td><b>Deleted</b></td><td>Nothing automatically (only old history frames over the 5 GB cap)</td><td>Photos, people, detections and log, when the run stops (or on the next start if it was killed)</td><td>Everything else, on page reload</td></tr>
+<tr><td><b>Where to see it</b></td><td colspan="3">Analysis → <b>History</b>. Real flights have an <b>Open</b> button that shows every person, photo and log line again, and can be downloaded as CSV. Every row and alert is labelled <b>Real drone</b> or <b>Simulation</b>.</td></tr>
 </tbody></table></div>
 
 <h2>How much space?</h2>

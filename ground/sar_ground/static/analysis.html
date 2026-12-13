@@ -40,6 +40,7 @@
     on: (t, fn) => (handlers[t].add(fn), () => handlers[t].delete(fn)),
     activeSource: () => "live",
     focusPerson: null,
+    groundBase: () => "", // History reads this ground station's own database
   };
   const want = new URLSearchParams(location.search).get("person");
   if (want) ctx.focusPerson = { source: "live", id: +want };
@@ -50,6 +51,10 @@
       live.state = r.state;
       if (r.analytics) live.analytics = r.analytics;
       if (r.snapshots) live.snapshots = r.snapshots;
+      if (r.events && r.events.length) {
+        live.events.push(...r.events);
+        if (live.events.length > 3000) live.events.splice(0, live.events.length - 3000);
+      }
       live.updatedAt = Date.now();
       handlers.data.forEach((f) => f({ detail: "live" }));
     } catch (e) {

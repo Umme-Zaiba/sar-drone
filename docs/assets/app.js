@@ -134,31 +134,131 @@
     return adapter;
   }
 
-  /* ---------------- alerts bell ---------------- */
+  /* ---------------- where data came from ---------------- */
+  /** 'sim' (practice flight in this browser, or a ground station started with `sar.py sim`)
+      or 'real' (a ground station connected to the real drone). */
+  const origin = (id, state) =>
+    id === 'sim' || /sim|sitl/i.test(state?.mode || '') ? 'sim' : 'real';
+  const ORIGIN_LABEL = { sim: 'Simulation', real: 'Real drone' };
+
+  /* ---------------- run history (this browser) ----------------
+     One entry per practice flight and per live connection. Practice flights keep only this
+     summary; real flights are stored in full by the ground station (see Analysis → History). */
+  const HKEY = 'sar.history';
+  let history = read(HKEY, []);
+  const runs = { sim: null, live: null };
+  function openRun(id, extra = {}) {
+    const r = {
+      key: `${id}-${Date.now()}`,
+      source: id,
+      origin: id === 'sim' ? 'sim' : 'real',
+      started: Date.now(),
+      last: Date.now(),
+      people: 0,
+      confirmed: 0,
+      rescued: 0,
+      falseAlarms: 0,
+      aiChecks: 0,
+      frames: 0,
+      ...extra,
+    };
+    history.unshift(r);
+    if (history.length > 300) history.length = 300;
+    runs[id] = r;
+    write(HKEY, history);
+    return r;
+  }
+  let lastHistSave = 0;
+  function updateRun(id) {
+    const r = runs[id],
+      st = sources[id].state;
+    if (!r || !st) return;
+    const inc = st.incidents || [];
+    const isFalse = (i) => i.verified === 0 || ['dismissed', 'false_alarm'].includes(i.status);
+    Object.assign(r, {
+      last: Date.now(),
+      origin: origin(id, st),
+      mode: st.mode,
+      flightId: st.flight_id || r.flightId,
+      people: inc.filter((i) => !isFalse(i)).length,
+      confirmed: inc.filter((i) => i.status === 'confirmed').length,
+      rescued: inc.filter((i) => i.status === 'rescued').length,
+      falseAlarms: inc.filter(isFalse).length,
+      aiChecks: inc.filter((i) => i.verified != null).length,
+      frames: st.frames_analysed ?? r.frames,
+      bestConfidence: Math.max(0, ...inc.map((i) => +i.best_confidence || 0)) || null,
+    });
+    if (Date.now() - lastHistSave > 3000) {
+      lastHistSave = Date.now();
+      write(HKEY, history);
+    }
+  }
+  addEventListener('pagehide', () => write(HKEY, history));
+
+  /* ---------------- alerts bell ----------------
+     Person alerts carry the GPS position, detector score, AI check and description, and say
+     whether they came from the simulation or the real drone. Real-drone alerts are kept in
+     this browser (localStorage) so a page reload does not lose them; simulation ones are not. */
   const SYSTEM = /link|connection|battery|gps|camera|edge|telemetry/i;
-  let alerts = [];
-  const seenInc = { sim: new Set(), live: new Set() };
+  const AKEY = 'sar.alerts';
+  let alerts = read(AKEY, []).filter((a) => a && a.origin === 'real');
+  let bellFilter = 'all';
+  const seenInc = { sim: new Set(), live: new Set(alerts.map((a) => a.incKey).filter(Boolean)) };
+  const saveAlerts = () => write(AKEY, alerts.filter((a) => a.origin === 'real').slice(0, 200));
+  function personText(i) {
+    const ai =
+      i.verified === 1
+        ? ` · AI: person${i.ai_confidence != null ? ` (${Math.round(i.ai_confidence * 100)}%)` : ''}`
+        : i.verified === 0
+          ? ' · AI: no person'
+          : '';
+    return {
+      gps: `${(+i.lat).toFixed(6)}, ${(+i.lon).toFixed(6)}`,
+      conf: `${Math.round((i.best_confidence ?? i.confidence ?? 0) * 100)}% detector score${ai}`,
+      desc: i.description || '',
+    };
+  }
+  function pushAlert(a) {
+    alerts.unshift({ t: Date.now(), read: false, ...a });
+    if (alerts.length > 200) alerts.length = 200;
+  }
+  function systemAlert(id, title, text, level = 'info') {
+    pushAlert({
+      key: `${id}-sys-${Date.now()}`,
+      source: id,
+      origin: origin(id, sources[id].state),
+      kind: level === 'info' ? 'info' : 'system',
+      title,
+      text,
+    });
+    saveAlerts();
+    renderBell();
+  }
   function ingest(id, r) {
-    const src = sources[id];
-    for (const i of r.state?.incidents || []) {
-      const key = i.id;
-      if (seenInc[id].has(key)) {
-        const a = alerts.find((x) => x.source === id && x.inc === key);
-        if (a) a.verified = i.verified;
+    const st = r.state || {};
+    const org = origin(id, st);
+    for (const i of st.incidents || []) {
+      const incKey = `${st.flight_id || id}#${i.id}`;
+      const t = personText(i);
+      if (seenInc[id].has(incKey)) {
+        const a = alerts.find((x) => x.incKey === incKey);
+        if (a) Object.assign(a, { verified: i.verified, ...t, status: i.status });
         continue;
       }
-      seenInc[id].add(key);
+      seenInc[id].add(incKey);
       if (i.verified === 0) continue; // the AI double-check said "no person": no alert
-      alerts.unshift({
-        key: `${id}-inc-${key}`,
+      pushAlert({
+        key: `${id}-inc-${incKey}`,
+        incKey,
         source: id,
+        origin: org,
+        flightId: st.flight_id,
         kind: 'person',
-        inc: key,
-        title: `Possible person #${key}`,
-        text: `${src.label} · ${Math.round((i.best_confidence ?? i.confidence ?? 0) * 100)}% detector score · ${(+i.lat).toFixed(6)}, ${(+i.lon).toFixed(6)}`,
-        t: Date.now(),
-        read: false,
+        inc: i.id,
+        title: `Possible person #${i.id}`,
         verified: i.verified,
+        status: i.status,
+        ...t,
       });
     }
     if (settings.bellSystem)
@@ -175,18 +275,17 @@
           )
         )
           continue;
-        alerts.unshift({
-          key: `${id}-ev-${e.seq}`,
+        pushAlert({
+          key: `${id}-ev-${e.seq}-${Date.now()}`,
           source: id,
+          origin: org,
           kind: 'system',
           title: e.level === 'error' ? 'Problem' : 'Warning',
           text: e.event,
-          detail: src.label,
-          t: Date.now(),
-          read: false,
         });
       }
-    if (alerts.length > 100) alerts.length = 100;
+    updateRun(id);
+    saveAlerts();
     renderBell();
   }
   function renderBell() {
@@ -196,18 +295,38 @@
     $('bellBtn').setAttribute('aria-label', unread ? `Alerts, ${unread} unread` : 'Alerts');
     $('bellBtn').classList.toggle('ring', unread > 0);
     if ($('bellPanel').hidden) return;
-    $('bellList').innerHTML = alerts.length
-      ? alerts
+    for (const b of document.querySelectorAll('[data-bellf]'))
+      b.setAttribute('aria-pressed', String(b.dataset.bellf === bellFilter));
+    const list = alerts.filter((a) => bellFilter === 'all' || a.origin === bellFilter);
+    $('bellList').innerHTML = list.length
+      ? list
           .map(
             (
               a,
             ) => `<button type="button" class="alertrow ${a.kind}${a.read ? '' : ' unread'}" data-key="${esc(a.key)}">
-              <i class="ico" aria-hidden="true">${a.kind === 'person' ? '●' : '!'}</i>
-              <span><b>${esc(a.title)}</b>${a.verified === 1 ? ' <em class="tag">AI: person</em>' : ''}<small>${esc(a.text)}</small><small class="when">${esc(a.detail || '')} ${ago(a.t)}</small></span>
+              <i class="ico" aria-hidden="true">${a.kind === 'person' ? '●' : a.kind === 'info' ? 'i' : '!'}</i>
+              <span>
+                <span class="arow-top"><b>${esc(a.title)}</b><em class="origin o-${esc(a.origin)}">${esc(ORIGIN_LABEL[a.origin] || '')}</em></span>
+                ${
+                  a.kind === 'person'
+                    ? `<small class="kv"><span>GPS</span> <code>${esc(a.gps)}</code></small>
+                       <small class="kv"><span>Confidence</span> ${esc(a.conf)}</small>
+                       ${a.desc ? `<small class="kv"><span>Description</span> ${esc(a.desc)}</small>` : '<small class="kv"><span>Description</span> waiting for the AI double-check (or it is off)</small>'}
+                       ${a.status && a.status !== 'new' ? `<small class="kv"><span>Status</span> ${esc(a.status)}</small>` : ''}`
+                    : `<small>${esc(a.text)}</small>`
+                }
+                <small class="when">${a.flightId ? `Flight ${esc(a.flightId)} · ` : ''}${ago(a.t)}</small>
+              </span>
             </button>`,
           )
           .join('')
-      : '<p class="empty">No alerts yet. When the drone spots a possible person, it shows up here.</p>';
+      : `<p class="empty">${
+          bellFilter === 'real'
+            ? 'No alerts from the real drone yet. Connect it on the Live drone page.'
+            : bellFilter === 'sim'
+              ? 'No simulation alerts. Start a practice flight on the Simulation page.'
+              : 'No alerts yet. When the drone spots a possible person, it shows up here.'
+        }</p>`;
     $('bellAll').hidden = !settings.menus.analysis;
   }
   const ago = (t) => {
@@ -238,6 +357,14 @@
   });
   $('bellRead').addEventListener('click', () => {
     alerts.forEach((a) => (a.read = true));
+    saveAlerts();
+    renderBell();
+  });
+  $('bellPanel').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-bellf]');
+    if (!f) return;
+    e.stopPropagation();
+    bellFilter = f.dataset.bellf;
     renderBell();
   });
   $('bellList').addEventListener('click', (e) => {
@@ -246,6 +373,7 @@
     const a = alerts.find((x) => x.key === row.dataset.key);
     if (!a) return;
     a.read = true;
+    saveAlerts();
     closeMenus();
     if (a.kind === 'person' && settings.menus.analysis) {
       ctx.focusPerson = { source: a.source, id: a.inc };
@@ -260,50 +388,65 @@
   addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
   setInterval(() => !$('bellPanel').hidden && renderBell(), 30000);
 
-  /* ---------------- simulation ---------------- */
-  let sim = null;
+  /* ---------------- simulation ----------------
+     Nothing runs until Start is pressed (or "Start the practice flight by itself" is on in
+     Settings). Speed and AI can be chosen before starting. */
+  let sim = null,
+    simAI = true;
+  const RESTART = 'sar.simRestart';
+  function simButtons() {
+    $('simStart').hidden = !!sim;
+    $('pause').hidden = $('restart').hidden = !sim;
+  }
   function startSim() {
     if (sim) return;
     sim = SARSim.create();
     sim.setSpeed(settings.simSpeed);
-    document
-      .querySelectorAll('[data-speed]')
-      .forEach((x) => x.classList.toggle('on', +x.dataset.speed === settings.simSpeed));
+    if (!simAI) sim.setAI(false);
+    $('simConsole').replaceChildren();
     SARConsole.mount($('simConsole'), track('sim', sim.adapter));
     $('hSim').textContent = 'Running';
+    openRun('sim', { mode: 'simulation' });
+    simButtons();
   }
+  document
+    .querySelectorAll('[data-speed]')
+    .forEach((x) => x.classList.toggle('on', +x.dataset.speed === settings.simSpeed));
   document.querySelectorAll('[data-speed]').forEach((b) =>
     b.addEventListener('click', () => {
-      startSim();
       settings.simSpeed = +b.dataset.speed;
-      sim.setSpeed(settings.simSpeed);
+      sim?.setSpeed(settings.simSpeed);
       document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b));
       save();
     }),
   );
   const toggle = (btn, onText, offText, fn) =>
     btn.addEventListener('click', () => {
-      startSim();
       const v = btn.getAttribute('aria-pressed') !== 'true';
       btn.setAttribute('aria-pressed', v);
       btn.classList.toggle('on', v);
       btn.textContent = v ? onText : offText;
       fn(v);
     });
-  toggle($('ai'), 'On', 'Off', (v) => sim.setAI(v));
+  toggle($('ai'), 'On', 'Off', (v) => {
+    simAI = v;
+    sim?.setAI(v);
+  });
   toggle($('pause'), 'Resume', 'Pause', (p) => {
-    sim.pause(p);
+    sim?.pause(p);
     $('hSim').textContent = p ? 'Paused' : 'Running';
   });
+  $('simStart').addEventListener('click', startSim);
   $('restart').addEventListener('click', () => {
-    startSim();
-    sim.restart();
-    Object.assign(sources.sim, { state: null, analytics: null, snapshots: [], events: [] });
-    seenInc.sim.clear();
-    alerts = alerts.filter((a) => a.source !== 'sim');
-    renderBell();
-    emit('data', 'sim');
+    write(HKEY, history);
+    try {
+      sessionStorage.setItem(RESTART, '1'); // the page reloads; start straight away after it
+    } catch {
+      /* ignore */
+    }
+    sim?.restart();
   });
+  simButtons();
 
   /* ---------------- live drone ---------------- */
   let live = null,
@@ -325,7 +468,10 @@
     $('liveConsole').className = '';
     $('liveGo').hidden = false;
     $('liveStop').hidden = true;
+    if (sources.live.connected)
+      systemAlert('live', 'Disconnected', 'You disconnected from the ground station.');
     sources.live.connected = false;
+    runs.live = null;
     setChip();
     emit('data', 'live');
   }
@@ -342,6 +488,21 @@
       readOnly: true,
       onStatus(err) {
         if (!err) {
+          if (failures !== -1) {
+            // a new connection: one History entry and one bell line each time
+            setTimeout(() => {
+              const st = sources.live.state;
+              openRun('live', { url: base, flightId: st?.flight_id, mode: st?.mode });
+              updateRun('live');
+              systemAlert(
+                'live',
+                origin('live', st) === 'real'
+                  ? 'Drone connected'
+                  : 'Ground station connected (simulation)',
+                `${base}${st?.flight_id ? ` · flight ${st.flight_id}` : ''}`,
+              );
+            });
+          }
           if (failures !== -1)
             liveMsg(
               'ok',
@@ -351,7 +512,15 @@
           setChip();
           return;
         }
-        if (failures === -1) failures = 0;
+        if (failures === -1) {
+          failures = 0;
+          systemAlert(
+            'live',
+            'Connection lost',
+            `Cannot reach the ground station at ${base}.`,
+            'warn',
+          );
+        }
         sources.live.connected = false;
         setChip();
         if (++failures === 3)
@@ -575,13 +744,24 @@
     settings,
     on,
     focusPerson: null,
-    activeSource: () => (sources.live.connected ? 'live' : 'sim'),
+    activeSource: () => (sources.live.connected || !sources.sim.connected ? 'live' : 'sim'),
     startSim,
+    origin,
+    /** ground station address for History (stored flights) */
+    groundBase: () => settings.liveUrl,
+    /** this browser's run list: practice flights (summary only) and live connections */
+    history: () => history,
+    clearHistory(kind) {
+      history = kind ? history.filter((r) => r.origin !== kind) : [];
+      runs.sim = runs.sim && history.includes(runs.sim) ? runs.sim : null;
+      runs.live = runs.live && history.includes(runs.live) ? runs.live : null;
+      write(HKEY, history);
+    },
+    go: (h) => go(h),
   };
   window.SARApp = ctx;
   function startAnalysis() {
     if (analysis || !window.SARAnalysis) return;
-    if (!sources.live.connected) startSim();
     analysis = SARAnalysis.mount($('analysisRoot'), ctx);
   }
 
@@ -632,7 +812,6 @@
     const name = VIEWS.find(([v]) => v === view)[1];
     if (view === 'docs') return showChapter(a || lastChapter, b);
     document.title = view === 'home' ? 'SAR Drone · Search & rescue' : `${name} · SAR Drone`;
-    if (view === 'sim') startSim();
     if (view === 'analysis') {
       startAnalysis();
       analysis?.refresh();
@@ -785,7 +964,14 @@
   renderBell();
   const boot = () => {
     applyMenus(); // also routes
-    if (settings.simAutostart) startSim();
+    let again = false;
+    try {
+      again = sessionStorage.getItem(RESTART) === '1';
+      sessionStorage.removeItem(RESTART);
+    } catch {
+      /* ignore */
+    }
+    if (settings.simAutostart || again) startSim();
     if (settings.autoConnect) connectLive();
   };
   // after inline chapter scripts (e.g. the terms list) have run

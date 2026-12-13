@@ -6,6 +6,12 @@
                  (Postgres + Storage) in a background
                  thread, so a slow/absent internet connection never blocks detection.
 
+What is kept:
+  Real drone flights (SAR_MODE=drone)  everything: frames, people, detections, photos, event log.
+  Simulation runs (SAR_MODE=simulation) only one row in `flights` with a summary (when, how long,
+                 how many people found). The run's frames, people, photos and log are deleted
+                 when it ends, and again on the next start in case it was killed.
+
 Folder layout (inside SAR_DATA_DIR):
   sar.db                         SQLite database (flights, frames, incidents, detections)
   flights/<flight_id>/history/   sampled frames for the "flight history" timeline (bounded size)
@@ -16,6 +22,8 @@ from __future__ import annotations
 
 import json
 import queue
+import re
+import shutil
 import sqlite3
 import threading
 import time
@@ -23,7 +31,10 @@ from pathlib import Path
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS flights (
-  id TEXT PRIMARY KEY, started_at REAL NOT NULL, edge_url TEXT, notes TEXT);
+  id TEXT PRIMARY KEY, started_at REAL NOT NULL, edge_url TEXT, notes TEXT,
+  mode TEXT NOT NULL DEFAULT 'drone',                     -- drone | simulation
+  ended_at REAL,                                          -- last summary update
+  summary TEXT);                                          -- JSON: totals for the History list
 CREATE TABLE IF NOT EXISTS frames (
   id INTEGER PRIMARY KEY AUTOINCREMENT, flight_id TEXT NOT NULL REFERENCES flights(id),
   frame_ts REAL NOT NULL, kind TEXT NOT NULL,             -- 'history' or 'hit'
@@ -51,8 +62,18 @@ def _json(v) -> str | None:
     return json.dumps(v) if v is not None else None
 
 
+FLIGHT_ID = re.compile(r"^F\d{8}-\d{6}(-\d+)?$")
+SIM_MODES = {"simulation", "sim", "sitl"}
+
+
+def is_simulation(mode: str | None) -> bool:
+    return (mode or "").lower() in SIM_MODES
+
+
 class LocalStore:
-    def __init__(self, data_dir: Path, history_max_mb: int):
+    def __init__(
+        self, data_dir: Path, history_max_mb: int, mode: str = "drone", edge_url: str | None = None
+    ):
         self.root = data_dir
         self.root.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.root / "sar.db", check_same_thread=False)
@@ -74,6 +95,15 @@ class LocalStore:
         for col, typ in (("ai_confidence", "REAL"), ("assessment", "TEXT")):
             if col not in have:
                 self.db.execute(f"ALTER TABLE incidents ADD COLUMN {col} {typ}")
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(flights)")}
+        for col, typ in (
+            ("mode", "TEXT NOT NULL DEFAULT 'drone'"),
+            ("ended_at", "REAL"),
+            ("summary", "TEXT"),
+        ):
+            if col not in have:
+                self.db.execute(f"ALTER TABLE flights ADD COLUMN {col} {typ}")
+        self.mode = "simulation" if is_simulation(mode) else "drone"
         self.lock = threading.Lock()
         self.history_max_bytes = history_max_mb * 1024 * 1024
         base = self.flight_id = time.strftime("F%Y%m%d-%H%M%S")
@@ -83,9 +113,59 @@ class LocalStore:
                 n += 1  # restarted within the same second: keep flights apart
                 self.flight_id = f"{base}-{n}"
             self.db.execute(
-                "INSERT INTO flights(id, started_at) VALUES (?, ?)", (self.flight_id, time.time())
+                "INSERT INTO flights(id, started_at, edge_url, mode) VALUES (?, ?, ?, ?)",
+                (self.flight_id, time.time(), edge_url, self.mode),
             )
         self._saved = 0
+        # Simulation runs keep only their summary row. Clean up any earlier run that was killed
+        # before it could tidy up after itself.
+        for (fid,) in self.db.execute(
+            "SELECT id FROM flights WHERE mode = 'simulation' AND id != ?", (self.flight_id,)
+        ).fetchall():
+            self.purge_details(fid)
+
+    # ---------- flight summary + simulation clean-up ----------
+    def update_summary(self, summary: dict) -> None:
+        with self.lock, self.db:
+            self.db.execute(
+                "UPDATE flights SET ended_at = ?, summary = ? WHERE id = ?",
+                (time.time(), json.dumps(summary), self.flight_id),
+            )
+
+    def purge_details(self, flight_id: str) -> None:
+        """Delete a flight's frames, people, detections, photos and log; keep its summary row."""
+        with self.lock, self.db:
+            self.db.execute(
+                "DELETE FROM detections WHERE incident_id IN"
+                " (SELECT id FROM incidents WHERE flight_id = ?)",
+                (flight_id,),
+            )
+            self.db.execute("DELETE FROM incidents WHERE flight_id = ?", (flight_id,))
+            self.db.execute("DELETE FROM frames WHERE flight_id = ?", (flight_id,))
+        if FLIGHT_ID.match(flight_id):
+            shutil.rmtree(self.root / "flights" / flight_id, ignore_errors=True)
+
+    def close(self, summary: dict | None = None) -> None:
+        """End of this run: save the final summary; a simulation also drops its details."""
+        if summary is not None:
+            self.update_summary(summary)
+        if self.mode == "simulation":
+            self.purge_details(self.flight_id)
+
+    def events(self, flight_id: str, limit: int = 2000) -> list[dict]:
+        """The stored event log of one flight (newest last). Empty for simulation runs."""
+        if not FLIGHT_ID.match(flight_id):
+            return []
+        path = self.root / "flights" / flight_id / "events.jsonl"
+        if not path.exists():
+            return []
+        out = []
+        for line in path.read_text(encoding="utf-8", errors="ignore").splitlines()[-limit:]:
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+        return out
 
     def _write_image(self, sub: str, ts: float, jpeg: bytes) -> str:
         folder = self.root / "flights" / self.flight_id / sub
@@ -158,9 +238,20 @@ class LocalStore:
             rows = self.db.execute(
                 "SELECT f.*, (SELECT COUNT(*) FROM incidents i WHERE i.flight_id = f.id)"
                 " AS incident_count "
-                "FROM flights f ORDER BY started_at DESC LIMIT 50"
+                "FROM flights f ORDER BY started_at DESC LIMIT 200"
             ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["summary"] = json.loads(d["summary"]) if d.get("summary") else None
+            except ValueError:
+                d["summary"] = None
+            d["current"] = d["id"] == self.flight_id
+            # details are kept for real flights, and for the simulation that is running now
+            d["details_kept"] = d["mode"] != "simulation" or d["current"]
+            out.append(d)
+        return out
 
     def history(self, flight_id: str | None = None, limit: int = 500) -> list[dict]:
         with self.lock:

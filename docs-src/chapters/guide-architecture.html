@@ -51,7 +51,7 @@
 <div class="tbl"><table>
 <thead><tr><th>Table</th><th>One row per</th><th>Key columns</th></tr></thead>
 <tbody>
-<tr><td>flights</td><td>run of the ground station</td><td>id, started_at</td></tr>
+<tr><td>flights</td><td>run of the ground station</td><td>id, started_at, ended_at, mode (drone / simulation), summary (JSON totals)</td></tr>
 <tr><td>frames</td><td>stored image (history or hit)</td><td>flight_id, frame_ts, kind, lat, lon, alt_rel_m, battery_v, image_path, telemetry_json</td></tr>
 <tr><td>incidents</td><td>person on the ground</td><td>lat, lon (averaged), hits, best_confidence, best_image, verified, status</td></tr>
 <tr><td>detections</td><td>single sighting</td><td>incident_id, frame_ts, lat, lon, confidence, source</td></tr>

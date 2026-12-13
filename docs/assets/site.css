@@ -1920,3 +1920,73 @@ details.why .whybody {
   border-radius: 0 0 var(--radius) var(--radius);
   background: var(--sar-card);
 }
+
+/* ---------- simulation waits for Start ---------- */
+.simwait {
+  display: grid;
+  gap: 6px;
+  padding: 40px 24px;
+  text-align: center;
+  border: 1px dashed var(--sar-border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.simwait b {
+  color: var(--ink);
+}
+
+/* ---------- bell: origin filter and labels ---------- */
+.bellf {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.bellf button {
+  font: 500 13px var(--sar-font);
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  border-radius: 99px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.bellf button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--sar-bg);
+  border-color: var(--ink);
+}
+.arow-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.origin {
+  font: normal 600 11px var(--sar-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 99px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.origin.o-real {
+  color: var(--sar-danger);
+  background: var(--sar-danger-soft);
+}
+.origin.o-sim {
+  color: var(--muted);
+  border: 1px dashed var(--sar-border-strong);
+}
+.alertrow.info .ico {
+  color: var(--sar-fg-2);
+  background: var(--sar-bg-subtle);
+}
+.alertrow .kv span {
+  display: inline-block;
+  min-width: 82px;
+  color: var(--sar-fg-2);
+}
+.alertrow .kv code {
+  font-size: 12px;
+}

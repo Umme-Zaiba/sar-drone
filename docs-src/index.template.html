@@ -18,17 +18,17 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e2570f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='white' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="assets/brand.css?v=20261212e">
-<link rel="stylesheet" href="assets/site.css?v=20261212e">
-<link rel="stylesheet" href="assets/console.css?v=20261212e">
-<link rel="stylesheet" href="assets/analysis.css?v=20261212e">
-<script src="assets/terms.js?v=20261212e" defer></script>
-<script src="assets/console.js?v=20261212e" defer></script>
-<script src="assets/sim-engine.js?v=20261212e" defer></script>
-<script src="assets/analysis.js?v=20261212e" defer></script>
-<script src="assets/hw.js?v=20261212e" defer></script>
-<script src="assets/sims.js?v=20261212e" defer></script>
-<script src="assets/app.js?v=20261212e" defer></script>
+<link rel="stylesheet" href="assets/brand.css?v=20261213a">
+<link rel="stylesheet" href="assets/site.css?v=20261213a">
+<link rel="stylesheet" href="assets/console.css?v=20261213a">
+<link rel="stylesheet" href="assets/analysis.css?v=20261213a">
+<script src="assets/terms.js?v=20261213a" defer></script>
+<script src="assets/console.js?v=20261213a" defer></script>
+<script src="assets/sim-engine.js?v=20261213a" defer></script>
+<script src="assets/analysis.js?v=20261213a" defer></script>
+<script src="assets/hw.js?v=20261213a" defer></script>
+<script src="assets/sims.js?v=20261213a" defer></script>
+<script src="assets/app.js?v=20261213a" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -56,6 +56,7 @@
       </button>
       <div class="popover" id="bellPanel" role="dialog" aria-label="Alerts" hidden>
         <div class="pophead"><b>Alerts</b><button type="button" class="linkbtn" id="bellRead">Mark all read</button></div>
+        <div class="bellf" role="group" aria-label="Show alerts from"><button type="button" data-bellf="all" aria-pressed="true">All</button><button type="button" data-bellf="real" aria-pressed="false">Real drone</button><button type="button" data-bellf="sim" aria-pressed="false">Simulation</button></div>
         <div class="poplist" id="bellList" aria-live="polite"></div>
         <div class="popfoot"><a href="#/analysis" id="bellAll">Open Analysis →</a></div>
       </div>
@@ -144,11 +145,12 @@
       <button type="button" data-speed="10">10×</button>
       <span class="lbl">AI double-check</span>
       <button type="button" id="ai" class="on" aria-pressed="true">On</button>
+      <button type="button" id="simStart" class="primary">Start practice flight</button>
       <button type="button" id="pause" aria-pressed="false">Pause</button>
       <button type="button" id="restart">Start again</button>
     </div>
   </div>
-  <div class="appconsole"><div id="simConsole"></div></div>
+  <div class="appconsole"><div id="simConsole"><div class="simwait"><b>The practice flight has not started.</b><span>Choose a speed and whether the AI double-check is on, then press <b>Start practice flight</b>. Practice flights are not saved: only a one-line summary goes into Analysis → History.</span></div></div></div>
 </section>
 
 <!-- ================= Live drone ================= -->

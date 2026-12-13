@@ -42,6 +42,15 @@
   color: var(--sar-muted);
   font-size: 13px;
 }
+/* the docs site styles .card b / .card small for its own cards; undo that inside Analysis */
+.sara :where(.card) b {
+  display: inline;
+  font-size: inherit;
+  margin-bottom: 0;
+}
+.sara :where(.card) small {
+  font-size: 13px;
+}
 .sara .btn {
   appearance: none;
   font: inherit;
@@ -642,4 +651,232 @@ ul.sara-note {
   .sara-title {
     font-size: 22px;
   }
+}
+
+/* ---------- tabs ---------- */
+.sara-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--sar-border);
+  overflow-x: auto;
+}
+.sara-tabs button {
+  appearance: none;
+  font: inherit;
+  font-size: 15px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--sar-muted);
+  padding: 8px 14px;
+  margin-bottom: -1px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sara-tabs button.on {
+  color: var(--sar-fg);
+  border-bottom-color: var(--sar-accent);
+  font-weight: 600;
+}
+.sara-pane {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.sara-pane[hidden] {
+  display: none;
+}
+
+/* ---------- where the data came from ---------- */
+.sara-origin {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 99px;
+  padding: 1px 8px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.sara-origin.o-real {
+  color: var(--sar-danger);
+  background: var(--sar-danger-soft);
+}
+.sara-origin.o-sim {
+  color: var(--sar-muted);
+  border: 1px dashed var(--sar-border-strong);
+}
+.sara-tile.o-real b {
+  color: var(--sar-danger);
+}
+.sara-tile.o-sim b {
+  color: var(--sar-muted);
+}
+.sara-item-src {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--sar-muted);
+}
+.sara-item-src code {
+  font-size: 12px;
+}
+.sara .unk {
+  color: var(--sar-muted);
+  font-style: italic;
+}
+
+/* ---------- at a glance ---------- */
+.sara-glance {
+  grid-column: 1 / -1;
+}
+.sara-glist {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 24px;
+}
+.sara-glist > div {
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--sar-border);
+  padding-top: 8px;
+}
+.sara-glist dt {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sar-muted);
+}
+.sara-glist dd {
+  margin: 0;
+}
+.sara-glist small {
+  color: var(--sar-muted);
+}
+.sara-glist code {
+  font-size: 15px;
+}
+
+/* ---------- stored flight bar ---------- */
+.sara-pastrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+}
+.sara-pastbar {
+  border-left: 4px solid var(--sar-accent);
+}
+
+/* ---------- history ---------- */
+.sara-histbar,
+.sara-logbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.sara-tablewrap,
+.sara-logwrap {
+  overflow-x: auto;
+}
+.sara-hist,
+.sara-log {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sara-hist th,
+.sara-log th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sar-muted);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--sar-border-strong);
+  white-space: nowrap;
+}
+.sara-hist td,
+.sara-log td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--sar-border);
+  vertical-align: top;
+}
+.sara-hist td small {
+  display: block;
+  color: var(--sar-muted);
+  font-size: 12px;
+}
+.sara-hist tr.o-sim td {
+  color: var(--sar-fg-2);
+}
+.sara-ract {
+  text-align: right;
+}
+.sara-now {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--sar-ok);
+  font-weight: 600;
+}
+
+/* ---------- logs ---------- */
+.sara-logbar label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--sar-muted);
+}
+.sara-logbar select,
+.sara-logbar input {
+  font: inherit;
+  font-size: 14px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: calc(var(--sar-radius) - 2px);
+  border: 1px solid var(--sar-border-strong);
+  background: var(--sar-card);
+  color: var(--sar-fg);
+}
+.sara-logwrap {
+  max-height: 70vh;
+  overflow-y: auto;
+  border: 1px solid var(--sar-border);
+  border-radius: var(--sar-radius);
+  background: var(--sar-card);
+}
+.sara-log td small {
+  color: var(--sar-muted);
+  word-break: break-word;
+}
+.sara-log td:first-child {
+  white-space: nowrap;
+}
+.sara-lv {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-radius: 99px;
+  padding: 1px 7px;
+  background: var(--sar-bg-subtle);
+  color: var(--sar-muted);
+}
+.lv-warn .sara-lv {
+  color: var(--sar-warn);
+}
+.lv-error .sara-lv,
+.lv-alert .sara-lv {
+  color: var(--sar-danger);
+  background: var(--sar-danger-soft);
+}
+.lv-alert td {
+  font-weight: 600;
 }

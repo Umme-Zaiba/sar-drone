@@ -3,7 +3,9 @@
 GET  /                      live dashboard (video, map, incidents, simulation controls)
 GET  /history               flight history browser (every stored frame, per flight)
 GET  /api/state             everything the dashboard needs, polled once per second
-GET  /api/flights           list of flights in the local database
+GET  /api/flights           every flight/simulation run: mode, start, end, summary totals
+GET  /api/flights/{id}/incidents   people found on a stored flight
+GET  /api/flights/{id}/events      the stored event log of a flight
 GET  /api/history           frames of one flight (history + hits)
 GET  /api/events?after=N    structured log lines newer than sequence number N
 GET  /api/analytics         totals, skip reasons, confidence histogram, 10-second timeline
@@ -101,7 +103,10 @@ def create_app(cfg, store, worker) -> FastAPI:
 
     @app.get("/api/events")
     def events(after: int = 0, limit: int = 500):
-        return {"seq": worker.log.seq, "events": worker.log.since(after, min(limit, 2000))}
+        return {
+            "seq": worker.log.seq,
+            "events": worker.log.since(after, min(limit, 2000)),
+        }
 
     @app.get("/api/analytics")
     def analytics():
@@ -116,6 +121,14 @@ def create_app(cfg, store, worker) -> FastAPI:
     @app.get("/api/flights")
     def flights():
         return store.flights()
+
+    @app.get("/api/flights/{flight_id}/incidents")
+    def flight_incidents(flight_id: str):
+        return store.incidents(flight_id)
+
+    @app.get("/api/flights/{flight_id}/events")
+    def flight_events(flight_id: str, limit: int = 2000):
+        return store.events(flight_id, min(limit, 10000))
 
     @app.get("/api/history")
     def history(flight_id: str | None = None, limit: int = 300):

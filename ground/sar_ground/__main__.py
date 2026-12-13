@@ -12,7 +12,7 @@ from .worker import Worker
 
 
 def main() -> None:
-    store = LocalStore(CONFIG.data_dir, CONFIG.history_max_mb)
+    store = LocalStore(CONFIG.data_dir, CONFIG.history_max_mb, CONFIG.mode, CONFIG.edge_url)
     mirror = (
         SupabaseMirror(CONFIG.supabase_url, CONFIG.supabase_key, CONFIG.supabase_bucket, store.root)
         if CONFIG.supabase_url and CONFIG.supabase_key
@@ -33,6 +33,8 @@ def main() -> None:
         log_level="warning",
         timeout_graceful_shutdown=2,
     )
+    # Ctrl+C: save the final summary. A simulation run also deletes its frames and photos here.
+    store.close(worker.summary())
 
 
 if __name__ == "__main__":

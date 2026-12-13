@@ -18,17 +18,17 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e2570f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='white' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<link rel="stylesheet" href="assets/brand.css?v=20261212e">
-<link rel="stylesheet" href="assets/site.css?v=20261212e">
-<link rel="stylesheet" href="assets/console.css?v=20261212e">
-<link rel="stylesheet" href="assets/analysis.css?v=20261212e">
-<script src="assets/terms.js?v=20261212e" defer></script>
-<script src="assets/console.js?v=20261212e" defer></script>
-<script src="assets/sim-engine.js?v=20261212e" defer></script>
-<script src="assets/analysis.js?v=20261212e" defer></script>
-<script src="assets/hw.js?v=20261212e" defer></script>
-<script src="assets/sims.js?v=20261212e" defer></script>
-<script src="assets/app.js?v=20261212e" defer></script>
+<link rel="stylesheet" href="assets/brand.css?v=20261213a">
+<link rel="stylesheet" href="assets/site.css?v=20261213a">
+<link rel="stylesheet" href="assets/console.css?v=20261213a">
+<link rel="stylesheet" href="assets/analysis.css?v=20261213a">
+<script src="assets/terms.js?v=20261213a" defer></script>
+<script src="assets/console.js?v=20261213a" defer></script>
+<script src="assets/sim-engine.js?v=20261213a" defer></script>
+<script src="assets/analysis.js?v=20261213a" defer></script>
+<script src="assets/hw.js?v=20261213a" defer></script>
+<script src="assets/sims.js?v=20261213a" defer></script>
+<script src="assets/app.js?v=20261213a" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -56,6 +56,7 @@
       </button>
       <div class="popover" id="bellPanel" role="dialog" aria-label="Alerts" hidden>
         <div class="pophead"><b>Alerts</b><button type="button" class="linkbtn" id="bellRead">Mark all read</button></div>
+        <div class="bellf" role="group" aria-label="Show alerts from"><button type="button" data-bellf="all" aria-pressed="true">All</button><button type="button" data-bellf="real" aria-pressed="false">Real drone</button><button type="button" data-bellf="sim" aria-pressed="false">Simulation</button></div>
         <div class="poplist" id="bellList" aria-live="polite"></div>
         <div class="popfoot"><a href="#/analysis" id="bellAll">Open Analysis →</a></div>
       </div>
@@ -399,7 +400,7 @@ python sar.py drone    # later: laptop talks to the real Pi</code></pre>
 <div class="tbl"><table>
 <thead><tr><th>Table</th><th>One row per</th><th>Key columns</th></tr></thead>
 <tbody>
-<tr><td>flights</td><td>run of the ground station</td><td>id, started_at</td></tr>
+<tr><td>flights</td><td>run of the ground station</td><td>id, started_at, ended_at, mode (drone / simulation), summary (JSON totals)</td></tr>
 <tr><td>frames</td><td>stored image (history or hit)</td><td>flight_id, frame_ts, kind, lat, lon, alt_rel_m, battery_v, image_path, telemetry_json</td></tr>
 <tr><td>incidents</td><td>person on the ground</td><td>lat, lon (averaged), hits, best_confidence, best_image, verified, status</td></tr>
 <tr><td>detections</td><td>single sighting</td><td>incident_id, frame_ts, lat, lon, confidence, source</td></tr>
@@ -971,13 +972,22 @@ git push</code></pre>
 <div class="tbl"><table class="stack">
 <thead><tr><th>Table</th><th>One row per</th><th>Key columns</th></tr></thead>
 <tbody>
-<tr><td><code>flights</code></td><td>Ground-station run connected to a drone</td><td>id, started_at, edge_url</td></tr>
+<tr><td><code>flights</code></td><td>Ground-station run (real flight or simulation)</td><td>id, started_at, ended_at, edge_url, <b>mode</b> (drone / simulation), <b>summary</b> (JSON: length, people found, confirmed, rescued, false alarms, AI checks, photos analysed, connections, link uptime, battery start/end, highest altitude, best score)</td></tr>
 <tr><td><code>frames</code></td><td>Saved image (history or hit)</td><td>flight_id, frame_ts, kind (history / hit), image_path, lat, lon, alt_rel_m, yaw, battery_v, telemetry_json</td></tr>
-<tr><td><code>incidents</code></td><td>Person found (clustered within 15 m)</td><td>lat, lon, hits, best_confidence, best_image, verified, description, status (new / confirmed / dismissed / rescued)</td></tr>
+<tr><td><code>incidents</code></td><td>Person found (clustered within 15 m)</td><td>lat, lon, hits, best_confidence, best_image, verified, ai_confidence, description, assessment (JSON), status (new / confirmed / dismissed / rescued)</td></tr>
 <tr><td><code>detections</code></td><td>Sighting inside a frame</td><td>incident_id, frame_ts, lat, lon, confidence, source, label, image_path</td></tr>
 </tbody></table></div>
 
-<h2 id="doc-storage--s3-how-much-space">How much space?</h2>
+<h2 id="doc-storage--s3-real-flights-vs-simulation">Real flights vs simulation</h2>
+<div class="tbl"><table class="stack">
+<thead><tr><th></th><th>Real drone (<code>py sar.py drone</code>)</th><th>Simulation (<code>py sar.py sim</code>)</th><th>Practice flight (this website)</th></tr></thead>
+<tbody>
+<tr><td><b>Kept</b></td><td>Everything: people, GPS positions, scores, AI description, every photo, telemetry, the full log (<code>flights/&lt;id&gt;/events.jsonl</code>)</td><td>One <code>flights</code> row with the summary</td><td>One summary line in this browser (localStorage)</td></tr>
+<tr><td><b>Deleted</b></td><td>Nothing automatically (only old history frames over the 5 GB cap)</td><td>Photos, people, detections and log, when the run stops (or on the next start if it was killed)</td><td>Everything else, on page reload</td></tr>
+<tr><td><b>Where to see it</b></td><td colspan="3">Analysis → <b>History</b>. Real flights have an <b>Open</b> button that shows every person, photo and log line again, and can be downloaded as CSV. Every row and alert is labelled <b>Real drone</b> or <b>Simulation</b>.</td></tr>
+</tbody></table></div>
+
+<h2 id="doc-storage--s4-how-much-space">How much space?</h2>
 <div class="panel"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
  <label>JPEG size (KB)<input id="sKb" type="number" min="5" value="40"></label>
  <label>Minutes flown per day<input id="sMin" type="number" min="1" value="30"></label>
@@ -999,10 +1009,10 @@ calc();
 }
 </script>
 
-<h2 id="doc-storage--s4-sd-card-wear-is-not-the-real-risk">SD card wear is not the real risk</h2>
+<h2 id="doc-storage--s5-sd-card-wear-is-not-the-real-risk">SD card wear is not the real risk</h2>
 <p>40 KB per second is tiny for a Class 10 card. The real risks are corruption when the battery is unplugged mid-write and a card that fills up. The code writes to a temporary file and then renames it (a rename is atomic on Linux, Windows and macOS), deletes the oldest files past the cap, and the setup script limits system logs to 100 MB.</p>
 
-<h2 id="doc-storage--s5-local-or-supabase">Local or Supabase?</h2>
+<h2 id="doc-storage--s6-local-or-supabase">Local or Supabase?</h2>
 <p>Start local. SQLite needs no account, works offline in a field, and the whole database is one file you can copy. Turn on Supabase when a second person needs to see incidents from another network:</p>
 <ol>
 <li>Create a free project at supabase.com.</li>
@@ -1012,7 +1022,7 @@ calc();
 </ol>
 <p>Uploads run in a background thread, so a dead connection never slows detection.</p>
 
-<h2 id="doc-storage--s6-getting-the-black-box-off-the-pi">Getting the black box off the Pi</h2>
+<h2 id="doc-storage--s7-getting-the-black-box-off-the-pi">Getting the black box off the Pi</h2>
 <pre><code>scp -r pi@sardrone.local:/home/pi/blackbox .\blackbox_from_pi</code></pre>
 <p>The flight history page on the dashboard (<code>http://127.0.0.1:8000/history</code>) shows every flight and its frames.</p>
 <nav class="pager" aria-label="Previous and next chapter"><a href="#/docs/doc-review"><small>Previous</small>Design review &amp; fixes</a><a href="#/docs/doc-stack" class="next"><small>Next</small>Tech stack</a></nav>
@@ -1542,11 +1552,12 @@ document.addEventListener('DOMContentLoaded', () => {
       <button type="button" data-speed="10">10×</button>
       <span class="lbl">AI double-check</span>
       <button type="button" id="ai" class="on" aria-pressed="true">On</button>
+      <button type="button" id="simStart" class="primary">Start practice flight</button>
       <button type="button" id="pause" aria-pressed="false">Pause</button>
       <button type="button" id="restart">Start again</button>
     </div>
   </div>
-  <div class="appconsole"><div id="simConsole"></div></div>
+  <div class="appconsole"><div id="simConsole"><div class="simwait"><b>The practice flight has not started.</b><span>Choose a speed and whether the AI double-check is on, then press <b>Start practice flight</b>. Practice flights are not saved: only a one-line summary goes into Analysis → History.</span></div></div></div>
 </section>
 
 <!-- ================= Live drone ================= -->

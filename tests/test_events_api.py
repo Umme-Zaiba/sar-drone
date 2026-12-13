@@ -138,6 +138,8 @@ def test_worker_logs_detection_incident_and_gates(tmp_path):
     assert a["skip_reasons"] == {"too low": 1, "duplicate frame": 1}
     assert store.snapshots()[0]["img_w"] == 640
     assert (store.events_path).exists()
+    summ = w.summary()
+    assert summ["people_found"] == 1 and summ["connections"] == 1 and summ["max_alt_m"] == 30
 
 
 def _asgi(app, method, path, headers):
