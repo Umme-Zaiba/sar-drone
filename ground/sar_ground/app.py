@@ -6,6 +6,7 @@ GET  /api/state             everything the dashboard needs, polled once per seco
 GET  /api/flights           every flight/simulation run: mode, start, end, summary totals
 GET  /api/flights/{id}/incidents   people found on a stored flight
 GET  /api/flights/{id}/events      the stored event log of a flight
+GET  /api/cloud             cloud copy (Supabase) status
 GET  /api/history           frames of one flight (history + hits)
 GET  /api/events?after=N    structured log lines newer than sequence number N
 GET  /api/analytics         totals, skip reasons, confidence histogram, 10-second timeline
@@ -96,6 +97,7 @@ def create_app(cfg, store, worker) -> FastAPI:
                 "edge_url": cfg.edge_url,
                 "flight_id": store.flight_id,
                 "ai": ai,
+                "cloud": dict(worker.mirror.status) if worker.mirror else {"on": False},
                 **worker.state,
                 "incidents": store.incidents(),
             }
@@ -122,6 +124,11 @@ def create_app(cfg, store, worker) -> FastAPI:
     def flights():
         return store.flights()
 
+    @app.get("/api/cloud")
+    def cloud():
+        """Cloud copy (Supabase) status: on/off, rows waiting, last upload, last error."""
+        return dict(worker.mirror.status) if worker.mirror else {"on": False}
+
     @app.get("/api/flights/{flight_id}/incidents")
     def flight_incidents(flight_id: str):
         return store.incidents(flight_id)
@@ -139,6 +146,9 @@ def create_app(cfg, store, worker) -> FastAPI:
         if status not in {"new", "confirmed", "dismissed", "rescued"}:
             raise HTTPException(400, "bad status")
         store.set_status(incident_id, status)
+        inc = store.incident(incident_id)
+        if worker.mirror and inc and store.mode != "simulation":
+            worker.mirror.push_incident(store.flight_id, incident_id, inc)  # status to the cloud
         return {"ok": True}
 
     @app.get("/api/sim/faults")

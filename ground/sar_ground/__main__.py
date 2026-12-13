@@ -18,6 +18,9 @@ def main() -> None:
         if CONFIG.supabase_url and CONFIG.supabase_key
         else None
     )
+    if mirror:
+        queued = mirror.backfill(store)  # real flights recorded offline or before the cloud copy
+        print(f"[supabase] cloud copy on: {queued} people from stored real flights queued")
     worker = Worker(
         CONFIG, store, make_detector(CONFIG), make_verifier(CONFIG), make_alerter(CONFIG), mirror
     )
@@ -35,6 +38,10 @@ def main() -> None:
     )
     # Ctrl+C: save the final summary. A simulation run also deletes its frames and photos here.
     store.close(worker.summary())
+    if mirror:
+        mirror.push_flight(store.flight())
+        print("[supabase] uploading the last changes ...")
+        print("[supabase] done" if mirror.flush(10) else "[supabase] offline: sent next start")
 
 
 if __name__ == "__main__":

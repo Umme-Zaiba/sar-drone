@@ -876,7 +876,11 @@
       flights = { loading: true };
       renderHistory();
       try {
-        flights = { list: await getJSON(`${base()}/api/flights`) };
+        const [list, cloud] = await Promise.all([
+          getJSON(`${base()}/api/flights`),
+          getJSON(`${base()}/api/cloud`).catch(() => null),
+        ]);
+        flights = { list, cloud };
       } catch (err) {
         flights = { error: err.message };
       }
@@ -936,6 +940,12 @@
       else if (!fl.length) stored = '<p class="sara-empty">No flights stored yet.</p>';
       else
         stored = `<div class="sara-tablewrap"><table class="sara-hist"><thead><tr><th>Started</th><th>Source</th><th>Length</th><th>People found</th><th>Confirmed / rescued</th><th>False alarms</th><th>Best score</th><th>AI checks</th><th>Photos analysed</th><th>Connections</th><th>Battery</th><th>Saved</th><th></th></tr></thead><tbody>${fl.map(flightRow).join('')}</tbody></table></div>`;
+      const c = flights?.cloud;
+      const cloudLine = !c
+        ? ''
+        : c.on
+          ? `<p class="sara-cloud ${c.last_error && c.pending ? 'bad' : 'ok'}"><b>Cloud copy (Supabase): on.</b> ${c.synced} uploads${c.last_ok ? `, last at ${clock(c.last_ok)}` : ''}. ${c.pending ? `${c.pending} waiting${c.last_error ? ` (no internet or refused: ${esc(c.last_error)}). They upload by themselves when the laptop is online.` : '.'}` : 'Everything is uploaded.'} Only real-drone flights go to the cloud.</p>`
+          : '<p class="sara-cloud"><b>Cloud copy: off.</b> Flights are only on this laptop. To keep a copy online (safe if the laptop is lost, visible to the team), see Documentation → Storage &amp; flight history → Cloud copy.</p>';
       pane.innerHTML = `
         <div class="sara-histbar">
           <div class="sara-seg" role="group" aria-label="Show">
@@ -954,6 +964,7 @@
         </div>
         <section class="card">
           <h2>Stored on the laptop <small>ground station database (SQLite: ground/data/sar.db)</small></h2>
+          ${cloudLine}
           <p class="sara-note">One row per time the ground station was started. Real-drone flights keep <b>everything</b>: every person, GPS position, score, AI description, photo and log line; open one to see it. Simulation runs keep only this summary row.</p>
           ${stored}
         </section>

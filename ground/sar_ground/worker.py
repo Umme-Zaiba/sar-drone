@@ -53,6 +53,7 @@ class Worker:
         self._battery: list[float] = []  # first and latest battery voltage
         self._max_alt = 0.0
         self._last_summary = 0.0
+        self._last_cloud = 0.0
         self.log.add(
             "info",
             "link",
@@ -298,7 +299,7 @@ class Worker:
             self.alerter.send(inc, jpeg)
             self.stats.count("alerts")
             self.log.add("info", "alert", "Telegram alert sent", incident=inc["id"])
-        if self.mirror:
+        if self.mirror and self.store.mode != "simulation":
             self.mirror.push_incident(self.store.flight_id, inc["id"], inc)
 
     def analytics(self) -> dict:
@@ -340,6 +341,10 @@ class Worker:
             self._last_summary = time.time()
             try:
                 self.store.update_summary(self.summary())
+                # cloud copy of the flight row every 30 s (people are sent as they change)
+                if self.mirror and time.time() - self._last_cloud >= 30:
+                    self._last_cloud = time.time()
+                    self.mirror.push_flight(self.store.flight())
             except Exception as exc:
                 self._bug(exc)
 

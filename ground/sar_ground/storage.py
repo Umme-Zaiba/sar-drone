@@ -2,9 +2,9 @@
 
   LocalStore     SQLite file + image folders on the laptop. Always on.
                  Works offline (disaster zones!).
-  SupabaseMirror Copies incidents/detections + images to Supabase
-                 (Postgres + Storage) in a background
-                 thread, so a slow/absent internet connection never blocks detection.
+  SupabaseMirror Optional cloud copy of real flights (flight summary, people, best photo) in
+                 Supabase (Postgres + Storage). Background thread, retries until online,
+                 so a slow/absent internet connection never blocks detection.
 
 What is kept:
   Real drone flights (SAR_MODE=drone)  everything: frames, people, detections, photos, event log.
@@ -21,7 +21,6 @@ Folder layout (inside SAR_DATA_DIR):
 from __future__ import annotations
 
 import json
-import queue
 import re
 import shutil
 import sqlite3
@@ -151,6 +150,17 @@ class LocalStore:
             self.update_summary(summary)
         if self.mode == "simulation":
             self.purge_details(self.flight_id)
+
+    def flight(self, flight_id: str | None = None) -> dict | None:
+        """One row of flights(), by default the current one."""
+        fid = flight_id or self.flight_id
+        return next((f for f in self.flights() if f["id"] == fid), None)
+
+    def incident(self, incident_id: int) -> dict | None:
+        return next(
+            (i for i in self.incidents(self.flight_id) if i["id"] == incident_id),
+            None,
+        )
 
     def events(self, flight_id: str, limit: int = 2000) -> list[dict]:
         """The stored event log of one flight (newest last). Empty for simulation runs."""
@@ -369,59 +379,160 @@ class LocalStore:
 
 
 class SupabaseMirror:
-    """Best-effort cloud copy using Supabase's REST APIs (PostgREST + Storage) with plain HTTP."""
+    """Cloud copy of REAL drone flights in Supabase (Postgres + Storage), over plain HTTPS.
 
-    def __init__(self, url: str, key: str, bucket: str, local_root: Path):
+    The laptop's SQLite stays the source of truth: detection never waits for the internet.
+    Every change goes into a "pending" list (only the newest version of each row is kept) and a
+    background thread uploads it. With no internet the list simply waits and is retried every
+    RETRY_S seconds, so a flight flown offline is uploaded once the laptop is online again.
+    `backfill()` (run at start) re-sends every stored real flight, which also covers flights
+    recorded while the cloud copy was off. Simulation runs are never uploaded.
+    """
+
+    RETRY_S = 15
+
+    def __init__(
+        self, url: str, key: str, bucket: str, local_root: Path, session=None, start: bool = True
+    ):
         self.url, self.bucket, self.root = url.rstrip("/"), bucket, local_root
         self.headers = {"apikey": key, "Authorization": f"Bearer {key}"}
-        self.q: queue.Queue = queue.Queue(maxsize=1000)
-        threading.Thread(target=self._loop, daemon=True, name="supabase").start()
+        self.session = session
+        self.pending: dict[tuple[str, str], dict] = {}
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.uploaded: set[str] = set()  # images already in the bucket
+        self.status = {"on": True, "pending": 0, "synced": 0, "last_ok": None, "last_error": None}
+        if start:
+            threading.Thread(target=self._loop, daemon=True, name="supabase").start()
+
+    # ---------- what to upload ----------
+    def _put(self, table: str, key: str, row: dict) -> None:
+        with self.lock:
+            self.pending[(table, key)] = row
+            self.status["pending"] = len(self.pending)
+        self.wake.set()
+
+    def push_flight(self, f: dict) -> None:
+        if is_simulation(f.get("mode")):
+            return
+        self._put(
+            "flights",
+            f["id"],
+            {
+                "id": f["id"],
+                "mode": f.get("mode") or "drone",
+                "started_at": f["started_at"],
+                "ended_at": f.get("ended_at"),
+                "edge_url": f.get("edge_url"),
+                "summary": f.get("summary"),
+            },
+        )
 
     def push_incident(self, flight_id: str, local_id: int, inc: dict) -> None:
-        try:
-            self.q.put_nowait((flight_id, local_id, dict(inc)))
-        except queue.Full:
-            pass  # cloud copy is optional; local copy is the source of truth
+        self._put(
+            "incidents",
+            f"{flight_id}#{local_id}",
+            {
+                "flight_id": flight_id,
+                "local_id": local_id,
+                "lat": inc["lat"],
+                "lon": inc["lon"],
+                "hits": inc["hits"],
+                "best_confidence": inc["best_confidence"],
+                "_image": inc.get("best_image"),
+                "verified": None if inc.get("verified") is None else bool(inc["verified"]),
+                "ai_confidence": inc.get("ai_confidence"),
+                "assessment": inc.get("assessment"),
+                "description": inc.get("description"),
+                "status": inc.get("status") or "new",
+                "first_seen": inc["first_seen"],
+                "last_seen": inc["last_seen"],
+            },
+        )
 
-    def _loop(self) -> None:
-        import requests
+    def backfill(self, store: LocalStore) -> int:
+        """Queue every stored real flight and its people (uploads are upserts: safe to repeat)."""
+        n = 0
+        for f in store.flights():
+            if is_simulation(f["mode"]):
+                continue
+            self.push_flight(f)
+            for inc in store.incidents(f["id"]):
+                self.push_incident(f["id"], inc["id"], inc)
+                n += 1
+        return n
 
-        while True:
-            flight_id, local_id, inc = self.q.get()
-            try:
-                img_url = None
-                if inc.get("best_image"):
-                    path = f"{flight_id}/{Path(inc['best_image']).name}"
-                    with open(self.root / inc["best_image"], "rb") as f:
-                        requests.post(
+    # ---------- uploading ----------
+    def _http(self):
+        if self.session is None:
+            import requests
+
+            self.session = requests.Session()
+        return self.session
+
+    def _send(self, table: str, row: dict) -> None:
+        http = self._http()
+        row = dict(row)
+        if table == "incidents":
+            img = row.pop("_image", None)
+            row["image_path"] = None
+            if img:
+                path = f"{row['flight_id']}/{Path(img).name}"
+                if path not in self.uploaded and (self.root / img).exists():
+                    with open(self.root / img, "rb") as f:
+                        http.post(
                             f"{self.url}/storage/v1/object/{self.bucket}/{path}",
-                            data=f,
+                            data=f.read(),
                             headers={
                                 **self.headers,
                                 "Content-Type": "image/jpeg",
                                 "x-upsert": "true",
                             },
-                            timeout=15,
+                            timeout=20,
                         ).raise_for_status()
-                    img_url = path
-                row = {
-                    "flight_id": flight_id,
-                    "local_id": local_id,
-                    "lat": inc["lat"],
-                    "lon": inc["lon"],
-                    "hits": inc["hits"],
-                    "best_confidence": inc["best_confidence"],
-                    "image_path": img_url,
-                    "verified": inc.get("verified"),
-                    "description": inc.get("description"),
-                    "first_seen": inc["first_seen"],
-                    "last_seen": inc["last_seen"],
-                }
-                requests.post(
-                    f"{self.url}/rest/v1/incidents?on_conflict=flight_id,local_id",
-                    json=row,
-                    headers={**self.headers, "Prefer": "resolution=merge-duplicates"},
-                    timeout=15,
-                ).raise_for_status()
+                    self.uploaded.add(path)
+                row["image_path"] = path
+            conflict = "flight_id,local_id"
+        else:
+            conflict = "id"
+        http.post(
+            f"{self.url}/rest/v1/{table}?on_conflict={conflict}",
+            json=row,
+            headers={**self.headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
+            timeout=20,
+        ).raise_for_status()
+
+    def sync_once(self) -> bool:
+        """Upload everything pending (flights first). False if something failed (kept for later)."""
+        with self.lock:
+            items = sorted(self.pending.items(), key=lambda kv: kv[0][0] != "flights")
+        for key, row in items:
+            try:
+                self._send(key[0], row)
             except Exception as exc:
-                print(f"[supabase] mirror failed (kept locally): {exc!r}")
+                reason = "no connection" if "onnect" in type(exc).__name__ else str(exc)[:120]
+                self.status["last_error"] = f"{time.strftime('%H:%M:%S')} {reason}"
+                return False
+            with self.lock:
+                if self.pending.get(key) is row:  # unchanged while uploading
+                    del self.pending[key]
+                self.status["pending"] = len(self.pending)
+            self.status["synced"] += 1
+            self.status["last_ok"] = time.time()
+        return True
+
+    def flush(self, timeout: float = 10.0) -> bool:
+        """Try to upload what is left, e.g. just before the ground station stops."""
+        end = time.time() + timeout
+        while self.pending and time.time() < end:
+            if not self.sync_once():
+                time.sleep(1)
+        return not self.pending
+
+    def _loop(self) -> None:
+        while True:
+            self.wake.wait(timeout=self.RETRY_S)
+            self.wake.clear()
+            if self.pending and not self.sync_once():
+                print(f"[supabase] offline or refused, will retry: {self.status['last_error']}")
+                time.sleep(self.RETRY_S)

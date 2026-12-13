@@ -880,3 +880,18 @@ ul.sara-note {
 .lv-alert td {
   font-weight: 600;
 }
+
+/* cloud copy status line */
+.sara-cloud {
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: calc(var(--sar-radius) - 2px);
+  background: var(--sar-bg-subtle);
+  border-left: 3px solid var(--sar-border-strong);
+}
+.sara-cloud.ok {
+  border-left-color: var(--sar-ok);
+}
+.sara-cloud.bad {
+  border-left-color: var(--sar-warn);
+}

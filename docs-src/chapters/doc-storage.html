@@ -9,7 +9,7 @@
 <tr><td><b>Black box</b></td><td>Pi SD card <code>~/blackbox</code></td><td>1 frame/s + telemetry JSON, only while armed</td><td>Ring buffer, <code>SAR_RECORD_MAX_MB</code> cap, oldest deleted first</td><td>Replay a Wi-Fi gap; atomic writes survive power cuts</td></tr>
 <tr><td><b>Flight history</b></td><td>Laptop <code>data/flights/&lt;id&gt;/history</code> + SQLite</td><td>1 frame every 2 s + telemetry</td><td>Capped at 5 GB (<code>SAR_HISTORY_MAX_MB</code>)</td><td>Flight timeline; training data for a better detector</td></tr>
 <tr><td><b>Hits</b></td><td>Laptop <code>data/flights/&lt;id&gt;/hits</code> + SQLite</td><td>Every frame with a detection, every incident and sighting</td><td>Never auto-deleted</td><td>Evidence and rescue record</td></tr>
-<tr><td><b>Cloud mirror</b> (optional)</td><td>Supabase Postgres + Storage bucket</td><td>Incidents + best image</td><td>Free plan: 500 MB DB, 1 GB files; pauses after ~1 week idle</td><td>Share with a team; never the source of truth</td></tr>
+<tr><td><b>Cloud mirror</b> (optional)</td><td>Supabase Postgres + Storage bucket</td><td>Real flights: summary, every person, best photo</td><td>Free plan: 500 MB DB, 1 GB files; pauses after ~1 week idle</td><td>Share with a team; never the source of truth</td></tr>
 </tbody></table></div>
 
 <h2>Database tables</h2>
@@ -57,15 +57,34 @@ calc();
 <h2>SD card wear is not the real risk</h2>
 <p>40 KB per second is tiny for a Class 10 card. The real risks are corruption when the battery is unplugged mid-write and a card that fills up. The code writes to a temporary file and then renames it (a rename is atomic on Linux, Windows and macOS), deletes the oldest files past the cap, and the setup script limits system logs to 100 MB.</p>
 
-<h2>Local or Supabase?</h2>
-<p>Start local. SQLite needs no account, works offline in a field, and the whole database is one file you can copy. Turn on Supabase when a second person needs to see incidents from another network:</p>
+<h2 id="cloud">Cloud copy (Supabase)</h2>
+<p>The laptop's SQLite file stays the main database: it needs no internet, which disaster areas often lack, so detection never waits for a slow connection. Turn on the <b>cloud copy</b> to also keep every real flight online, in <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a> (hosted Postgres with file storage, free plan). Then flights survive a lost or broken laptop, and the team can see them from anywhere.</p>
+<div class="tbl"><table class="stack">
+<thead><tr><th>Goes to the cloud</th><th>Stays on the laptop only</th></tr></thead>
+<tbody><tr>
+<td>Every real flight (start, end, summary), every person found (GPS, detector score, AI check and confidence, description, what the AI saw, status), and the clearest photo of each person. Changes such as <b>Confirm</b> or <b>Rescued</b> are uploaded too.</td>
+<td>Simulation runs, the 1-every-2-seconds history frames, the event log, the Pi black box.</td>
+</tr></tbody></table></div>
+<h3>Turn it on (once, about 10 minutes)</h3>
 <ol>
-<li>Create a free project at supabase.com.</li>
-<li>Run <code>ground/supabase/schema.sql</code> in its SQL editor.</li>
-<li>Create a private storage bucket named <code>sar-images</code>.</li>
-<li>Put <code>SUPABASE_URL</code> and <code>SUPABASE_KEY</code> in <code>ground/.env</code>: on the laptop only, never on the Pi, never in Git.</li>
+<li>Create a free account and a new project at <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">supabase.com/dashboard</a>. Pick the region closest to you (for India: Mumbai).</li>
+<li>In the project: <b>SQL Editor</b> → <b>New query</b>, paste the whole of <code>ground/supabase/schema.sql</code>, press <b>Run</b>. Running it again after an update is safe.</li>
+<li><b>Storage</b> → <b>New bucket</b> → name <code>sar-images</code>, leave <b>Public</b> off.</li>
+<li><b>Project Settings</b> → <b>API</b>: copy the <b>Project URL</b> and the <b>service_role</b> key.</li>
+<li>Open <code>D:\sar-drone\ground\.env</code> in Notepad and add (your values):
+<pre><code>SUPABASE_URL=https://abcdefgh.supabase.co
+SUPABASE_KEY=paste-the-service_role-key-here</code></pre></li>
+<li>Restart the ground station (<code>py sar.py drone</code>). It prints <code>[supabase] cloud copy on</code> and uploads every real flight already stored on the laptop.</li>
 </ol>
-<p>Uploads run in a background thread, so a dead connection never slows detection.</p>
+<p><b>Keep the service_role key secret.</b> It can read and change everything in the project. It belongs only in <code>ground\.env</code> on the laptop: never on the Pi, never in Git (<code>.env</code> is already ignored), never on this website. The tables are locked (row level security on), so the public "anon" key cannot read them.</p>
+<h3>Check it works</h3>
+<ul>
+<li><b>Analysis → History</b> shows <i>Cloud copy (Supabase): on</i>, how many uploads, and anything still waiting.</li>
+<li>In Supabase: <b>Table Editor</b> → <code>people_found</code> lists every person with a Google Maps link; <code>flights</code> lists every real flight.</li>
+</ul>
+<h3>No internet in the field?</h3>
+<p>Nothing is lost. Changes wait on the laptop and upload by themselves every 15 seconds once there is a connection (for example the phone hotspot gets mobile data). If the ground station is stopped before that, the next start uploads them.</p>
+<p>Free plan limits (check <a href="https://supabase.com/pricing" target="_blank" rel="noopener">supabase.com/pricing</a> for current numbers): about 500 MB database and 1 GB of files, and a project pauses after a week without use (unpause it from the dashboard). One photo per person keeps the use small.</p>
 
 <h2>Getting the black box off the Pi</h2>
 <pre><code>scp -r pi@sardrone.local:/home/pi/blackbox .\blackbox_from_pi</code></pre>
